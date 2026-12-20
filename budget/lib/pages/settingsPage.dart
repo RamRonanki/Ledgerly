@@ -1,3 +1,4 @@
+import 'package:budget/pages/smartTrainingPage.dart';
 import 'dart:io';
 import 'package:budget/pages/smsImportPage.dart';
 import 'package:budget/colors.dart';
@@ -582,6 +583,14 @@ class SettingsPageContent extends StatelessWidget {
                     : Icons.sms_rounded,
               )
             : SizedBox.shrink(),
+        SettingsContainerOpenPage(
+          openPage: SmartTrainingPage(),
+          title: "train-categories".tr(),
+          description: "train-categories-description".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.school_outlined
+              : Icons.school_rounded,
+        ),
         Platform.isAndroid
             ? SettingsContainerSwitch(
                 title: "sms-notify".tr(),

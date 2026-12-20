@@ -94,6 +94,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // Notify when a bank transaction SMS arrives
     "smsNotify": true,
     "smsAskedReceive": false,
+    // Your categorisation rules: keyword -> "categoryPk" or "categoryPk|subPk"
+    "smartCategoryRules": {},
     // Raw SMS payee (e.g. "*3333@axl") -> your name for it
     "smsPayeeNames": {},
     // Payee titles you mark as transfers (self, card bills)

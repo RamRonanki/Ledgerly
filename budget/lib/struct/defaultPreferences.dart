@@ -86,6 +86,11 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "AutoTransactions-canReadEmails": false,
     "currencyIcon": "\$",
     "EmailAutoTransactions-amountOfEmails": 10,
+    // SMS import: account key ("acct:5641", "card:9724") -> walletPk
+    "smsAccountMap": {},
+    // SMS ids already added or skipped
+    "importedSmsIds": [],
+    "smsSenderFilter": "HDFC",
     "autoBackups": true,
     "autoBackupsFrequency": 3, //in days
     "hasSignedIn": false,

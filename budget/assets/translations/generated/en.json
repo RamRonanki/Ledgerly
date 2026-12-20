@@ -902,5 +902,16 @@
   "credit-card-bill-reminder-today": "Pay {amount} today to avoid late fees",
   "credit-card-bill-reminder-soon": "{amount} is due in {days} days",
   "suggested-from-history": "Suggested from your history ({percent}%)",
-  "use-suggested-category": "Use {category}? ({percent}% sure, from your history)"
+  "use-suggested-category": "Use {category}? ({percent}% sure, from your history)",
+  "sms-import": "Import from SMS",
+  "sms-import-description": "Add your recent bank and card SMS as transactions",
+  "sms-permission-needed": "Cashew needs permission to read SMS to find your bank messages. Nothing leaves your phone.",
+  "sms-import-summary": "Your latest {count} new transactions from bank SMS ({done} already added, {ignored} messages were OTPs, offers or reminders). Tap a row to pick its category, tap the title to rename it. Each choice teaches the model.",
+  "sms-accounts": "Accounts in these messages",
+  "sms-choose-wallet": "Choose account",
+  "sms-create-wallet": "Create {name}",
+  "sms-pick-category": "Pick a category",
+  "sms-add-transactions": "Add {count} transactions",
+  "sms-added": "Added {count} transactions",
+  "try-again": "Try again"
 }

@@ -419,6 +419,13 @@ class SmartCategoryService {
     return c;
   }
 
+  /// Teaches the loaded model right away, before anything is saved, so
+  /// the next suggestions already use this choice.
+  Future<void> learnNow(
+      SmartCategoryInput input, String categoryPk, String? subPk) async {
+    (await _get()).learn(input, categoryPk, subPk);
+  }
+
   /// Warms the model up so the first suggestion is instant.
   Future<void> prepare() async {
     await _get();

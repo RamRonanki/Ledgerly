@@ -1550,6 +1550,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                   ),
                                 ),
                                 items: <dynamic>[
+                                  if (widget.transaction == null &&
+                                      Provider.of<AllWallets>(context)
+                                              .list
+                                              .length >
+                                          1)
+                                    "transfer",
                                   null,
                                   ...TransactionSpecialType.values,
                                   "installments",
@@ -1562,6 +1568,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                             .toLowerCase()
                                             .tr() ??
                                         "";
+                                  } else if (item == "transfer") {
+                                    return "transfer".tr();
                                   } else {
                                     return "installments".tr();
                                   }
@@ -1571,6 +1579,22 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                       item == null) {
                                     setSelectedType(
                                         transactionTypeDisplayToEnum[item]);
+                                  } else if (item == "transfer") {
+                                    TransactionWallet? fromWallet =
+                                        getSelectedWallet(listen: false);
+                                    if (fromWallet == null) return;
+                                    openBottomSheet(
+                                      context,
+                                      fullSnap: true,
+                                      TransferBalancePopup(
+                                        wallet: fromWallet,
+                                        initialAmount: selectedAmount?.abs(),
+                                        onTransferred: () {
+                                          // Transfer saved, close this page
+                                          Navigator.of(context).pop();
+                                        },
+                                      ),
+                                    );
                                   } else {
                                     openPopup(
                                       context,

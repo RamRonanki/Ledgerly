@@ -1,3 +1,4 @@
+import 'package:budget/struct/creditCard.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
@@ -225,6 +226,12 @@ class _WalletDetailsPageState extends State<WalletDetailsPage>
         child: Column(
           children: [
             SizedBox(height: 10),
+            if (widget.wallet?.isCreditCard == true)
+              Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: getHorizontalPaddingConstrained(context)),
+                child: CreditCardSummary(wallet: widget.wallet!),
+              ),
             Padding(
               padding: const EdgeInsets.only(bottom: 13, left: 13, right: 13),
               child: Padding(

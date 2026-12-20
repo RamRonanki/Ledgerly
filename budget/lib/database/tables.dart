@@ -26,7 +26,7 @@ import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 45;
+int schemaVersionGlobal = 46;
 
 // To update and migrate the database, check the README
 
@@ -250,6 +250,13 @@ class Wallets extends Table {
       .nullable()
       .withDefault(const Constant(null))
       .map(const HomePageWidgetDisplayListInColumnConverter())();
+  // Credit card accounts (schema 46)
+  BoolColumn get isCreditCard => boolean().withDefault(const Constant(false))();
+  RealColumn get creditLimit => real().nullable()();
+  // Day of the month the statement is generated (1-31)
+  IntColumn get billingDay => integer().nullable()();
+  // Day of the month the bill payment is due (1-31)
+  IntColumn get dueDay => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {walletPk};
@@ -1030,6 +1037,22 @@ class FinanceDatabase extends _$FinanceDatabase {
               print(
                   "Migration Error: Error creating column categoryBudgetLimits.walletFk " +
                       e.toString());
+            }
+          },
+          from45To46: (m, schema) async {
+            print("45 to 46");
+            for (final column in [
+              schema.wallets.isCreditCard,
+              schema.wallets.creditLimit,
+              schema.wallets.billingDay,
+              schema.wallets.dueDay,
+            ]) {
+              try {
+                await m.addColumn(schema.wallets, column);
+              } catch (e) {
+                print("Migration Error: Error creating wallets column " +
+                    e.toString());
+              }
             }
           },
         )(migrator, from, to);

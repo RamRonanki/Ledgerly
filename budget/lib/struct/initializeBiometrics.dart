@@ -17,9 +17,14 @@ Future<bool> checkBiometrics(
       await auth.isDeviceSupported();
   bool didAuthenticate = false;
   if (requireAuth == true && biometricsAvailable == true) {
-    didAuthenticate = await auth.authenticate(
-        localizedReason: message,
-        biometricOnly: true);
+    try {
+      didAuthenticate = await auth.authenticate(
+          localizedReason: message, biometricOnly: true);
+    } on LocalAuthException catch (e) {
+      // local_auth 3 throws (e.g. user cancelled) instead of returning false
+      print("Biometric auth failed: " + e.toString());
+      didAuthenticate = false;
+    }
   } else {
     didAuthenticate = true;
   }

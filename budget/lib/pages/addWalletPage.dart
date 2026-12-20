@@ -68,6 +68,11 @@ class _AddWalletPageState extends State<AddWalletPage> {
   String? searchCurrency = "";
   String selectedCurrency = "usd"; //if no currency selected use empty string
   int selectedDecimals = 2;
+  // Credit card settings
+  bool isCreditCard = false;
+  double? creditLimit;
+  int? billingDay;
+  int? dueDay;
   FocusNode _titleFocusNode = FocusNode();
 
   void setSelectedTitle(String title) {
@@ -129,6 +134,68 @@ class _AddWalletPageState extends State<AddWalletPage> {
       homePageWidgetDisplay: widget.wallet != null
           ? widget.wallet!.homePageWidgetDisplay
           : defaultWalletHomePageWidgetDisplay,
+      isCreditCard: isCreditCard,
+      creditLimit: isCreditCard ? creditLimit : null,
+      billingDay: isCreditCard ? billingDay : null,
+      dueDay: isCreditCard ? dueDay : null,
+    );
+  }
+
+  void openDayOfMonthPopup({
+    required String title,
+    required int? currentDay,
+    required Function(int day) onSet,
+  }) {
+    openBottomSheet(
+      context,
+      PopupFramework(
+        title: title,
+        child: SelectAmountValue(
+          amountPassed: (currentDay ?? 1).toString(),
+          setSelectedAmount: (amount, _) {
+            int day = amount.toInt();
+            if (day < 1) day = 1;
+            if (day > 31) day = 31;
+            onSet(day);
+            setState(() {});
+          },
+          next: () async {
+            determineBottomButton();
+            Navigator.pop(context);
+          },
+          nextLabel: "set-amount".tr(),
+        ),
+      ),
+    );
+  }
+
+  void openCreditLimitPopup() {
+    openBottomSheet(
+      context,
+      fullSnap: true,
+      PopupFramework(
+        title: "credit-limit".tr(),
+        hasPadding: false,
+        underTitleSpace: false,
+        child: SelectAmount(
+          enableWalletPicker: false,
+          padding: EdgeInsets.symmetric(horizontal: 18),
+          onlyShowCurrencyIcon: true,
+          selectedWalletPk: appStateSettings["selectedWalletPk"],
+          amountPassed: (creditLimit ?? 0).toString(),
+          setSelectedAmount: (amount, _) {
+            setState(() {
+              creditLimit = amount.abs() == 0 ? null : amount.abs();
+            });
+          },
+          next: () async {
+            determineBottomButton();
+            Navigator.pop(context);
+          },
+          nextLabel: "set-amount".tr(),
+          allowZero: true,
+        ),
+      ),
     );
   }
 
@@ -168,6 +235,10 @@ class _AddWalletPageState extends State<AddWalletPage> {
           : HexColor(widget.wallet!.colour);
       selectedCurrency = widget.wallet!.currency ?? "usd";
       selectedDecimals = widget.wallet!.decimals;
+      isCreditCard = widget.wallet!.isCreditCard;
+      creditLimit = widget.wallet!.creditLimit;
+      billingDay = widget.wallet!.billingDay;
+      dueDay = widget.wallet!.dueDay;
     }
     populateCurrencies();
     Future.delayed(Duration.zero, () async {
@@ -529,6 +600,80 @@ class _AddWalletPageState extends State<AddWalletPage> {
                   horizontalList: true,
                   selectedColor: selectedColor,
                   setSelectedColor: setSelectedColor,
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 5, right: 5, top: 10),
+                child: Column(
+                  children: [
+                    SettingsContainerSwitch(
+                      title: "credit-card".tr(),
+                      description: "credit-card-account-description".tr(),
+                      icon: appStateSettings["outlinedIcons"]
+                          ? Icons.credit_card_outlined
+                          : Icons.credit_card_rounded,
+                      initialValue: isCreditCard,
+                      onSwitched: (value) {
+                        setState(() {
+                          isCreditCard = value;
+                          if (value) {
+                            billingDay ??= 1;
+                            dueDay ??= 20;
+                          }
+                        });
+                        determineBottomButton();
+                      },
+                    ),
+                    AnimatedExpanded(
+                      expand: isCreditCard,
+                      child: Column(
+                        children: [
+                          SettingsContainer(
+                            title: "credit-limit".tr(),
+                            description: creditLimit == null
+                                ? "not-set".tr()
+                                : convertToMoney(
+                                    Provider.of<AllWallets>(context),
+                                    creditLimit!,
+                                    currencyKey: selectedCurrency,
+                                  ),
+                            icon: appStateSettings["outlinedIcons"]
+                                ? Icons.speed_outlined
+                                : Icons.speed_rounded,
+                            onTap: openCreditLimitPopup,
+                          ),
+                          SettingsContainer(
+                            title: "billing-day".tr(),
+                            description: "billing-day-description".tr(
+                                namedArgs: {"day": (billingDay ?? 1).toString()}),
+                            icon: appStateSettings["outlinedIcons"]
+                                ? Icons.receipt_long_outlined
+                                : Icons.receipt_long_rounded,
+                            onTap: () => openDayOfMonthPopup(
+                              title: "billing-day".tr(),
+                              currentDay: billingDay,
+                              onSet: (day) => billingDay = day,
+                            ),
+                          ),
+                          SettingsContainer(
+                            title: "payment-due-day".tr(),
+                            description: "payment-due-day-description".tr(
+                                namedArgs: {"day": (dueDay ?? 20).toString()}),
+                            icon: appStateSettings["outlinedIcons"]
+                                ? Icons.event_outlined
+                                : Icons.event_rounded,
+                            onTap: () => openDayOfMonthPopup(
+                              title: "payment-due-day".tr(),
+                              currentDay: dueDay,
+                              onSet: (day) => dueDay = day,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1036,21 +1181,32 @@ Future createCorrectionTransaction(double amount, TransactionWallet wallet,
 }
 
 class TransferBalancePopup extends StatefulWidget {
-  const TransferBalancePopup({required this.wallet, super.key});
+  const TransferBalancePopup({
+    required this.wallet,
+    this.initialWalletTo,
+    this.initialAmount,
+    this.initialTitle,
+    this.onTransferred,
+    super.key,
+  });
   final TransactionWallet wallet;
+  final TransactionWallet? initialWalletTo;
+  final double? initialAmount;
+  final String? initialTitle;
+  final VoidCallback? onTransferred;
 
   @override
   State<TransferBalancePopup> createState() => _TransferBalancePopupState();
 }
 
 class _TransferBalancePopupState extends State<TransferBalancePopup> {
-  double enteredAmount = 0;
+  late double enteredAmount = widget.initialAmount ?? 0;
   bool isNegative = false;
   late TransactionWallet walletFrom = widget.wallet;
-  TransactionWallet? walletTo;
+  late TransactionWallet? walletTo = widget.initialWalletTo;
   TimeOfDay? selectedTime = null;
   DateTime? selectedDateTime = null;
-  String selectedTitle = "";
+  late String selectedTitle = widget.initialTitle ?? "";
 
   Widget walletSelector(TransactionWallet? wallet,
       Function(TransactionWallet wallet) onSelected) {
@@ -1231,7 +1387,9 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
               runOnSwitchedInitially: true,
             ),
             showEnteredNumber: false,
-            amountPassed: "0",
+            amountPassed: widget.initialAmount == null
+                ? "0"
+                : widget.initialAmount!.toStringAsFixed(widget.wallet.decimals),
             setSelectedAmount: (amount, calculation) {
               setState(() {
                 if (isNegative == true)
@@ -1301,6 +1459,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
               );
 
               Navigator.pop(context);
+              if (widget.onTransferred != null) widget.onTransferred!();
             },
             nextLabel: walletTo == null
                 ? "select-account".tr()

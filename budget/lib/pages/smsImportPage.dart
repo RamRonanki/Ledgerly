@@ -52,6 +52,9 @@ class _Row {
   final ParsedSms sms;
   String title = "";
   bool include = true;
+
+  /// Wallet picked for this row only (SMS without an account number).
+  String? walletPk;
   TransactionCategory? category;
   TransactionCategory? subCategory;
 
@@ -188,6 +191,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
   }
 
   Future<void> chooseCategory(_Row r) async {
+    TransactionCategory? main;
     await openBottomSheet(
       context,
       PopupFramework(
@@ -195,21 +199,74 @@ class _SmsImportPageState extends State<SmsImportPage> {
         child: SelectCategory(
           selectedCategory: r.category,
           selectedIncome: r.sms.income,
-          setSelectedCategory: (TransactionCategory c) async {
-            r.category = c;
-            r.subCategory = null;
-            r.suggestion = null;
-            r.chosenByYou = true;
-            r.include = true;
-            // Teach the model now so the rest of the list improves
-            await SmartCategoryService.instance
-                .learnNow(r.input, c.categoryPk, null);
-            await suggestAll();
-            if (mounted) setState(() {});
-          },
+          setSelectedCategory: (TransactionCategory c) => main = c,
         ),
       ),
     );
+    if (main == null || !mounted) return;
+    // Always offer subcategories, with + to create one on the spot
+    TransactionCategory? sub;
+    bool none = false;
+    dynamic result = await openBottomSheet(
+      context,
+      PopupFramework(
+        title: "select-subcategory".tr(),
+        subtitle: "sms-subcategory-hint".tr(namedArgs: {"category": main!.name}),
+        child: SelectCategory(
+          selectedCategory:
+              r.subCategory?.mainCategoryPk == main!.categoryPk ? r.subCategory : null,
+          setSelectedCategory: (TransactionCategory c) => sub = c,
+          mainCategoryPks: [main!.categoryPk],
+          selectedIncome: main!.income,
+          allowRearrange: false,
+          header: [
+            LayoutBuilder(builder: (context, constraints) {
+              double size = constraints.maxWidth < 70 ? constraints.maxWidth : 66;
+              return Column(
+                children: [
+                  Tappable(
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    borderRadius: 18,
+                    onTap: () {
+                      none = true;
+                      Navigator.pop(context, false);
+                    },
+                    child: SizedBox(
+                      height: size,
+                      width: size,
+                      child: Icon(Icons.block_rounded, size: 40),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: TextFont(
+                      text: "none".tr(),
+                      fontSize: 10,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+    if (result is TransactionCategory) sub = result;
+    if (sub == null && !none && result == null) {
+      // Closed without choosing: keep just the main category
+    }
+    r.category = main;
+    r.subCategory = sub;
+    r.suggestion = null;
+    r.chosenByYou = true;
+    r.include = true;
+    // Teach the model now so the rest of the list improves
+    await SmartCategoryService.instance
+        .learnNow(r.input, main!.categoryPk, sub?.categoryPk);
+    await suggestAll();
+    if (mounted) setState(() {});
   }
 
   Future<void> editTitle(_Row r) async {
@@ -247,30 +304,43 @@ class _SmsImportPageState extends State<SmsImportPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> chooseWallet(String accountKey, ParsedSms sample) async {
+  Future<void> chooseWallet(String accountKey, ParsedSms sample,
+      {_Row? onlyRow}) async {
     List<TransactionWallet> wallets = await database.getAllWallets();
     String ending = sample.last4 ?? "????";
+    Future<void> pick(String walletPk) async {
+      if (onlyRow != null) {
+        onlyRow.walletPk = walletPk;
+      } else {
+        accountMap[accountKey] = walletPk;
+        await saveAccountMap();
+      }
+    }
+
     await openBottomSheet(
       context,
       PopupFramework(
-        title: (sample.isCard ? "credit-card".tr() : "account".tr()) +
-            " ••" +
-            ending,
+        title: sample.last4 == null
+            ? "sms-choose-wallet".tr()
+            : (sample.isCard ? "credit-card".tr() : "account".tr()) +
+                " ••" +
+                ending,
         child: Column(
           children: [
             for (TransactionWallet w in wallets)
               _PickerRow(
-                selected: accountMap[accountKey] == w.walletPk,
+                selected: (onlyRow?.walletPk ?? accountMap[accountKey]) ==
+                    w.walletPk,
                 icon: w.isCreditCard == true
                     ? Icons.credit_card_rounded
                     : Icons.account_balance_rounded,
                 label: w.name,
                 onTap: () async {
-                  accountMap[accountKey] = w.walletPk;
-                  await saveAccountMap();
+                  await pick(w.walletPk);
                   Navigator.pop(context);
                 },
               ),
+            if (sample.last4 != null)
             _PickerRow(
               selected: false,
               icon: Icons.add_rounded,
@@ -279,8 +349,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
               }),
               onTap: () async {
                 String pk = await createWalletFor(sample);
-                accountMap[accountKey] = pk;
-                await saveAccountMap();
+                await pick(pk);
                 Navigator.pop(context);
               },
             ),
@@ -319,11 +388,14 @@ class _SmsImportPageState extends State<SmsImportPage> {
     return (await database.getWalletFromRowId(rowId)).walletPk;
   }
 
+  String? walletFor(_Row r) =>
+      r.walletPk ?? (r.sms.last4 == null ? null : accountMap[r.sms.accountKey]);
+
   List<_Row> get ready => rows
       .where((r) =>
           r.include &&
           r.category != null &&
-          accountMap.containsKey(r.sms.accountKey))
+          walletFor(r) != null)
       .toList();
 
   Future<void> addTransactions() async {
@@ -338,7 +410,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
           note: "",
           categoryFk: r.category!.categoryPk,
           subCategoryFk: r.subCategory?.categoryPk,
-          walletFk: accountMap[r.sms.accountKey]!,
+          walletFk: walletFor(r)!,
           dateCreated: r.sms.date,
           dateTimeModified: null,
           income: r.sms.income,
@@ -369,7 +441,8 @@ class _SmsImportPageState extends State<SmsImportPage> {
   Widget build(BuildContext context) {
     AllWallets allWallets = Provider.of<AllWallets>(context);
     Map<String, ParsedSms> accounts = {
-      for (_Row r in rows) r.sms.accountKey: r.sms,
+      for (_Row r in rows)
+        if (r.sms.last4 != null) r.sms.accountKey: r.sms,
     };
     int readyCount = ready.length;
     return PageFramework(
@@ -451,11 +524,11 @@ class _SmsImportPageState extends State<SmsImportPage> {
   }
 
   Widget _buildRow(_Row r, AllWallets allWallets) {
-    bool mapped = accountMap.containsKey(r.sms.accountKey);
+    String? walletPk = walletFor(r);
+    bool mapped = walletPk != null;
     String amount = (r.sms.income ? "+" : "−") +
         convertToMoney(allWallets, r.sms.amount,
-            currencyKey:
-                allWallets.indexedByPk[accountMap[r.sms.accountKey]]?.currency);
+            currencyKey: allWallets.indexedByPk[walletPk]?.currency);
     return Opacity(
       opacity: r.include ? 1 : 0.4,
       child: Padding(
@@ -514,8 +587,6 @@ class _SmsImportPageState extends State<SmsImportPage> {
                           DateFormat.MMMd(context.locale.toString())
                               .add_jm()
                               .format(r.sms.date),
-                          (r.sms.isCard ? "Card ••" : "A/c ••") +
-                              (r.sms.last4 ?? "?"),
                           r.category == null
                               ? "sms-pick-category".tr()
                               : r.category!.name +
@@ -529,13 +600,50 @@ class _SmsImportPageState extends State<SmsImportPage> {
                                               .toString() +
                                           "%)"
                                       : ""),
-                          if (!mapped) "sms-choose-wallet".tr(),
                         ].join(" · "),
                         fontSize: 13,
                         maxLines: 2,
-                        textColor: r.category == null || !mapped
+                        textColor: r.category == null
                             ? getColor(context, "expenseAmount")
                             : getColor(context, "textLight"),
+                      ),
+                      SizedBox(height: 3),
+                      Tappable(
+                        borderRadius: 8,
+                        color: Colors.transparent,
+                        onTap: () =>
+                            chooseWallet(r.sms.accountKey, r.sms, onlyRow: r),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              r.sms.isCard
+                                  ? Icons.credit_card_rounded
+                                  : Icons.account_balance_rounded,
+                              size: 15,
+                              color: mapped
+                                  ? getColor(context, "textLight")
+                                  : getColor(context, "expenseAmount"),
+                            ),
+                            SizedBox(width: 4),
+                            TextFont(
+                              text: (mapped
+                                      ? allWallets.indexedByPk[walletPk]?.name ??
+                                          ""
+                                      : "sms-choose-wallet".tr()) +
+                                  (r.sms.last4 == null
+                                      ? ""
+                                      : "  ••" + r.sms.last4!),
+                              fontSize: 13,
+                              textColor: mapped
+                                  ? getColor(context, "textLight")
+                                  : getColor(context, "expenseAmount"),
+                            ),
+                            Icon(Icons.arrow_drop_down_rounded,
+                                size: 18,
+                                color: getColor(context, "textLight")),
+                          ],
+                        ),
                       ),
                     ],
                   ),

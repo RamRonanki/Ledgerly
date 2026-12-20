@@ -906,7 +906,7 @@
   "sms-import": "Import from SMS",
   "sms-import-description": "Add your recent bank and card SMS as transactions",
   "sms-permission-needed": "Cashew needs permission to read SMS to find your bank messages. Nothing leaves your phone.",
-  "sms-import-summary": "Your latest {count} new transactions from bank SMS ({done} already added, {ignored} messages were OTPs, offers or reminders). Tap a row to pick its category and subcategory, the title to rename it, and the account line to change the account. Each choice teaches the model.",
+  "sms-import-summary": "Your latest {count} new transactions from bank SMS ({done} already added, {ignored} messages were OTPs, offers or reminders). Tap a row to pick its category, the title to rename the payee (remembered next time), the account line to change the account, and ⇄ to mark it as a transfer. Likely duplicates are unticked. Each choice teaches the model.",
   "sms-accounts": "Accounts in these messages",
   "sms-choose-wallet": "Choose account",
   "sms-create-wallet": "Create {name}",
@@ -914,5 +914,14 @@
   "sms-add-transactions": "Add {count} transactions",
   "sms-added": "Added {count} transactions",
   "try-again": "Try again",
-  "sms-subcategory-hint": "Pick a subcategory of {category}, tap + to create one, or None"
+  "sms-subcategory-hint": "Pick a subcategory of {category}, tap + to create one, or None",
+  "sms-already-in-cashew": "{title}, {date} (already in Cashew)",
+  "sms-possible-duplicate": "Possible duplicate of {of}",
+  "sms-card-bill": "credit card bill payment",
+  "sms-card-bill-matched": "recorded with the bank payment",
+  "sms-transfer-remembered": "you marked this payee as a transfer",
+  "sms-passed-through": "passed through, from {from} to {to}",
+  "sms-transfer": "Transfer, not income or spending",
+  "sms-notify": "Notify me about new bank SMS",
+  "sms-notify-description": "Tap the notification to categorise and add it"
 }

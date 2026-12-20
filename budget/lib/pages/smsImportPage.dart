@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/main.dart' show navigatorKey;
+import 'package:budget/pages/addWalletPage.dart' show createCorrectionTransaction;
+import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/smartCategoriser.dart';
@@ -21,6 +24,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
+import 'package:drift/drift.dart' hide Column, Table;
 import 'package:provider/provider.dart';
 
 const MethodChannel _smsChannel = MethodChannel('cashew/sms');
@@ -28,6 +32,26 @@ const MethodChannel _smsChannel = MethodChannel('cashew/sms');
 /// How many recent bank SMS to read, and how many transactions to show.
 const int smsReadLimit = 250;
 const int smsImportLimit = 60;
+
+/// Opens the import page when the app is launched from a bank SMS
+/// notification. Call once the navigator is ready.
+Future<void> initSmsLaunchHandling(BuildContext context) async {
+  if (!Platform.isAndroid) return;
+  _smsChannel.setMethodCallHandler((call) async {
+    if (call.method == "openSmsImport") {
+      pushRoute(navigatorKey.currentContext ?? context, SmsImportPage());
+    }
+  });
+  try {
+    String? action =
+        await _smsChannel.invokeMethod<String>('consumeLaunchAction');
+    if (action == "smsImport") pushRoute(context, SmsImportPage());
+  } catch (e) {
+    print("SMS launch action: " + e.toString());
+  }
+}
+
+String payeeKey(String raw) => raw.trim().toLowerCase();
 
 Future<List<SmsMessage>> readBankSms({int limit = smsReadLimit}) async {
   if (!Platform.isAndroid) return [];
@@ -57,6 +81,16 @@ class _Row {
   String? walletPk;
   TransactionCategory? category;
   TransactionCategory? subCategory;
+
+  /// Recorded as a transfer (not income or spending)
+  bool transfer = false;
+  String? transferNote;
+
+  /// For a card bill paid from the bank: the card's wallet
+  String? transferToWalletPk;
+
+  /// Set when this looks like a transaction that's already recorded
+  String? duplicateOf;
 
   /// Set while the category is the model's guess, not your choice.
   SmartCategorySuggestion? suggestion;
@@ -133,6 +167,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
       alreadyImported = skipped;
       notTransactions = ignored;
       await guessAccounts();
+      await analyse();
       await suggestAll();
       setState(() => loading = false);
     } catch (e) {
@@ -170,6 +205,152 @@ class _SmsImportPageState extends State<SmsImportPage> {
       }
     }
     await saveAccountMap();
+  }
+
+  Map<String, String> get payeeNames => Map<String, String>.from(
+      (appStateSettings["smsPayeeNames"] as Map?)?.cast<String, String>() ?? {});
+  List<String> get transferPayees =>
+      (appStateSettings["smsTransferPayees"] as List?)?.cast<String>() ?? [];
+
+  bool closeInTime(DateTime a, DateTime b, Duration within) =>
+      a.difference(b).abs() <= within;
+
+  String timeLabel(DateTime d) =>
+      DateFormat.MMMd(context.locale.toString()).add_jm().format(d);
+
+  /// Payee names, duplicates and transfers.
+  Future<void> analyse() async {
+    Map<String, String> names = payeeNames;
+    List<String> transfers = transferPayees;
+    for (_Row r in rows) {
+      String? nickname = names[payeeKey(r.sms.merchant)];
+      if (nickname != null) r.title = nickname;
+    }
+
+    // 1. Duplicates inside this batch: same account, amount and direction
+    //    within 3 hours (e.g. a debit SMS and a UPI SMS for one payment).
+    for (int i = 0; i < rows.length; i++) {
+      for (int j = i + 1; j < rows.length; j++) {
+        _Row a = rows[i], b = rows[j];
+        if (a.duplicateOf != null || b.duplicateOf != null) continue;
+        if (a.sms.accountKey != b.sms.accountKey ||
+            a.sms.income != b.sms.income ||
+            (a.sms.amount - b.sms.amount).abs() > 0.009 ||
+            !closeInTime(a.sms.date, b.sms.date, Duration(hours: 3))) continue;
+        // Keep the one with a real payee name
+        bool aGeneric = RegExp(r'^(bank debit|money received)$',
+                caseSensitive: false)
+            .hasMatch(a.sms.merchant);
+        _Row dup = aGeneric ? a : b;
+        _Row keep = aGeneric ? b : a;
+        dup.duplicateOf = keep.title + ", " + timeLabel(keep.sms.date);
+        dup.include = false;
+      }
+    }
+
+    // 2. Duplicates of transactions already in Cashew
+    for (_Row r in rows) {
+      if (r.duplicateOf != null) continue;
+      String? walletPk = walletFor(r);
+      if (walletPk == null) continue;
+      double signed = r.sms.income ? r.sms.amount : -r.sms.amount;
+      List<Transaction> existing = await (database.select(database.transactions)
+            ..where((t) =>
+                t.walletFk.equals(walletPk) &
+                t.amount.isBetweenValues(signed - 0.009, signed + 0.009) &
+                t.dateCreated.isBetweenValues(
+                    r.sms.date.subtract(Duration(hours: 3)),
+                    r.sms.date.add(Duration(hours: 3))))
+            ..limit(1))
+          .get();
+      if (existing.isNotEmpty) {
+        r.duplicateOf = "sms-already-in-cashew".tr(namedArgs: {
+          "title": existing.first.name,
+          "date": timeLabel(existing.first.dateCreated),
+        });
+        r.include = false;
+      }
+    }
+
+    // 3. Card bills: the bank debit is a transfer to the card, and the
+    //    card's "payment received" SMS is the other half of it.
+    for (_Row bank in rows.where((r) => r.sms.cardBillPayment && !r.sms.income)) {
+      bank.transfer = true;
+      _Row? cardSide = rows
+          .where((c) =>
+              c.sms.isCard &&
+              c.sms.income &&
+              c.sms.cardBillPayment &&
+              (c.sms.amount - bank.sms.amount).abs() < 0.01 &&
+              closeInTime(c.sms.date, bank.sms.date, Duration(days: 4)) &&
+              (bank.sms.paidCardLast4 == null ||
+                  bank.sms.paidCardLast4 == c.sms.last4))
+          .firstOrNull;
+      String? cardKey = cardSide?.sms.accountKey ??
+          (bank.sms.paidCardLast4 == null
+              ? null
+              : "card:" + bank.sms.paidCardLast4!);
+      bank.transferToWalletPk = cardKey == null ? null : accountMap[cardKey];
+      bank.transferNote = "sms-card-bill".tr();
+      if (cardSide != null) {
+        cardSide.transfer = true;
+        cardSide.include = false;
+        cardSide.transferNote = "sms-card-bill-matched".tr();
+      }
+    }
+    for (_Row r in rows.where((r) => r.sms.cardBillPayment && r.sms.income)) {
+      if (r.transferNote == null) {
+        r.transfer = true;
+        r.transferNote = "sms-card-bill".tr();
+      }
+    }
+
+    // 4. Payees you've marked as transfers before (yourself, card bills)
+    for (_Row r in rows) {
+      if (!r.transfer && transfers.contains(titleKey(r.title))) {
+        r.transfer = true;
+        r.transferNote = "sms-transfer-remembered".tr();
+      }
+    }
+
+    // 5. Money passing through: in and straight back out (or out and back
+    //    in) for the same amount within 3 hours.
+    for (_Row a in rows) {
+      if (a.transfer || a.duplicateOf != null) continue;
+      _Row? b = rows
+          .where((b) =>
+              !identical(a, b) &&
+              !b.transfer &&
+              b.duplicateOf == null &&
+              b.sms.income != a.sms.income &&
+              b.sms.accountKey == a.sms.accountKey &&
+              (b.sms.amount - a.sms.amount).abs() < 0.01 &&
+              closeInTime(a.sms.date, b.sms.date, Duration(hours: 3)))
+          .firstOrNull;
+      if (b == null) continue;
+      _Row into = a.sms.income ? a : b;
+      _Row out = a.sms.income ? b : a;
+      for (_Row r in [a, b]) {
+        r.transfer = true;
+        r.transferNote = "sms-passed-through".tr(namedArgs: {
+          "from": into.title,
+          "to": out.title,
+        });
+      }
+    }
+  }
+
+  Future<void> toggleTransfer(_Row r) async {
+    r.transfer = !r.transfer;
+    r.transferNote = null;
+    r.include = true;
+    List<String> transfers = [...transferPayees];
+    String key = titleKey(r.title);
+    if (r.transfer && !transfers.contains(key)) transfers.add(key);
+    if (!r.transfer) transfers.remove(key);
+    await updateSettings("smsTransferPayees", transfers,
+        updateGlobalState: false);
+    setState(() {});
   }
 
   Future<void> saveAccountMap() => updateSettings(
@@ -295,11 +476,18 @@ class _SmsImportPageState extends State<SmsImportPage> {
       ),
     );
     if (value.trim().isEmpty || value == r.title) return;
-    // Rename every row from the same sender, since they're the same payee
+    // Rename every row from the same payee, and remember the name for
+    // future imports (e.g. "*5544@axl" is Swathi Akka)
+    String raw = payeeKey(r.sms.merchant);
     String old = r.title;
     for (_Row other in rows) {
-      if (other.title == old) other.title = value.trim();
+      if (payeeKey(other.sms.merchant) == raw || other.title == old) {
+        other.title = value.trim();
+      }
     }
+    Map<String, String> names = payeeNames;
+    names[raw] = value.trim();
+    await updateSettings("smsPayeeNames", names, updateGlobalState: false);
     await suggestAll();
     if (mounted) setState(() {});
   }
@@ -394,13 +582,27 @@ class _SmsImportPageState extends State<SmsImportPage> {
   List<_Row> get ready => rows
       .where((r) =>
           r.include &&
-          r.category != null &&
+          (r.transfer || r.category != null) &&
           walletFor(r) != null)
       .toList();
 
   Future<void> addTransactions() async {
     List<_Row> toAdd = ready;
     for (_Row r in toAdd) {
+      if (r.transfer) {
+        double signed = r.sms.income ? r.sms.amount : -r.sms.amount;
+        TransactionWallet from = await database.getWalletInstance(walletFor(r)!);
+        await createCorrectionTransaction(signed, from,
+            title: r.title, dateTime: r.sms.date, note: r.transferNote ?? "");
+        if (r.transferToWalletPk != null &&
+            r.transferToWalletPk != from.walletPk) {
+          TransactionWallet to =
+              await database.getWalletInstance(r.transferToWalletPk!);
+          await createCorrectionTransaction(-signed, to,
+              title: r.title, dateTime: r.sms.date, note: r.transferNote ?? "");
+        }
+        continue;
+      }
       await database.createOrUpdateTransaction(
         insert: true,
         Transaction(
@@ -424,7 +626,10 @@ class _SmsImportPageState extends State<SmsImportPage> {
         (appStateSettings["importedSmsIds"] as List?)?.cast<String>() ?? [];
     done = [
       ...rows
-          .where((r) => !r.include || toAdd.contains(r))
+          .where((r) =>
+              !r.include ||
+              toAdd.contains(r) ||
+              r.transferNote == "sms-card-bill-matched".tr())
           .map((r) => r.sms.smsId),
       ...done,
     ].take(1000).toList();
@@ -539,19 +744,30 @@ class _SmsImportPageState extends State<SmsImportPage> {
               value: r.include,
               onChanged: (v) => setState(() => r.include = v ?? false),
             ),
-            CategoryIcon(
-              categoryPk: "-1",
-              category: r.category,
-              size: 28,
-              margin: EdgeInsets.zero,
-              onTap: () => chooseCategory(r),
-            ),
+            r.transfer
+                ? Tappable(
+                    borderRadius: 100,
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    onTap: () => toggleTransfer(r),
+                    child: SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: Icon(Icons.swap_horiz_rounded, size: 20),
+                    ),
+                  )
+                : CategoryIcon(
+                    categoryPk: "-1",
+                    category: r.category,
+                    size: 28,
+                    margin: EdgeInsets.zero,
+                    onTap: () => chooseCategory(r),
+                  ),
             SizedBox(width: 10),
             Expanded(
               child: Tappable(
                 borderRadius: 10,
                 color: Colors.transparent,
-                onTap: () => chooseCategory(r),
+                onTap: () => r.transfer ? toggleTransfer(r) : chooseCategory(r),
                 onLongPress: () => editTitle(r),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -587,7 +803,12 @@ class _SmsImportPageState extends State<SmsImportPage> {
                           DateFormat.MMMd(context.locale.toString())
                               .add_jm()
                               .format(r.sms.date),
-                          r.category == null
+                          r.transfer
+                              ? "sms-transfer".tr() +
+                                  (r.transferNote == null
+                                      ? ""
+                                      : " · " + r.transferNote!)
+                              : r.category == null
                               ? "sms-pick-category".tr()
                               : r.category!.name +
                                   (r.subCategory == null
@@ -603,10 +824,31 @@ class _SmsImportPageState extends State<SmsImportPage> {
                         ].join(" · "),
                         fontSize: 13,
                         maxLines: 2,
-                        textColor: r.category == null
+                        textColor: r.category == null && !r.transfer
                             ? getColor(context, "expenseAmount")
                             : getColor(context, "textLight"),
                       ),
+                      if (r.duplicateOf != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Row(
+                            children: [
+                              Icon(Icons.content_copy_rounded,
+                                  size: 14,
+                                  color: getColor(context, "expenseAmount")),
+                              SizedBox(width: 4),
+                              Expanded(
+                                child: TextFont(
+                                  text: "sms-possible-duplicate".tr(
+                                      namedArgs: {"of": r.duplicateOf!}),
+                                  fontSize: 13,
+                                  maxLines: 2,
+                                  textColor: getColor(context, "expenseAmount"),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       SizedBox(height: 3),
                       Tappable(
                         borderRadius: 8,
@@ -649,6 +891,17 @@ class _SmsImportPageState extends State<SmsImportPage> {
                   ),
                 ),
               ),
+            ),
+            IconButton(
+              tooltip: "sms-transfer".tr(),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.swap_horiz_rounded,
+                color: r.transfer
+                    ? Theme.of(context).colorScheme.primary
+                    : getColor(context, "textLight").withValues(alpha: 0.5),
+              ),
+              onPressed: () => toggleTransfer(r),
             ),
           ],
         ),

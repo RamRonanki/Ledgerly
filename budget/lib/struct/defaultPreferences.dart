@@ -91,6 +91,12 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // SMS ids already added or skipped
     "importedSmsIds": [],
     "smsSenderFilter": "HDFC",
+    // Notify when a bank transaction SMS arrives
+    "smsNotify": true,
+    // Raw SMS payee (e.g. "*5544@axl") -> your name for it
+    "smsPayeeNames": {},
+    // Payee titles you mark as transfers (self, card bills)
+    "smsTransferPayees": [],
     "autoBackups": true,
     "autoBackupsFrequency": 3, //in days
     "hasSignedIn": false,

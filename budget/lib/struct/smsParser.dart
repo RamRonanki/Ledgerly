@@ -13,6 +13,7 @@ class SmsMessage {
   final String id;
   final String sender;
   final String body;
+
   final DateTime receivedAt;
 }
 
@@ -26,6 +27,8 @@ class ParsedSms {
     required this.isCard,
     required this.date,
     required this.body,
+    this.cardBillPayment = false,
+    this.paidCardLast4,
   });
 
   final String smsId;
@@ -42,6 +45,13 @@ class ParsedSms {
   final bool isCard;
   final DateTime date;
   final String body;
+
+  /// A bank debit that pays a credit card bill (or a card's "payment
+  /// received" message). These are transfers, not spending.
+  final bool cardBillPayment;
+
+  /// For a bank debit paying a card: which card, if the SMS says.
+  final String? paidCardLast4;
 
   /// Key for the account mapping, e.g. "card:9724" or "acct:5641".
   String get accountKey => (isCard ? "card:" : "acct:") + (last4 ?? "????");
@@ -155,8 +165,20 @@ ParsedSms? parseBankSms(SmsMessage sms) {
 
   bool isCard = _cardWords.hasMatch(body);
   String? last4;
-  if (isCard) {
+  String? paidCardLast4;
+  bool cardBillPayment = false;
+  RegExpMatch? acct = _acctLast4.firstMatch(body);
+  if (isCard && acct != null && !income) {
+    // Money left a bank account towards a credit card: a bill payment
+    isCard = false;
+    paidCardLast4 = _cardLast4.firstMatch(body)?.group(1);
+    last4 = acct.group(1) ?? acct.group(2);
+    cardBillPayment = true;
+  } else if (isCard) {
     last4 = _cardLast4.firstMatch(body)?.group(1);
+    cardBillPayment = income &&
+        RegExp(r'payment|received towards', caseSensitive: false)
+            .hasMatch(body);
   } else {
     RegExpMatch? a = _acctLast4.firstMatch(body);
     last4 = a?.group(1) ?? a?.group(2);
@@ -207,6 +229,12 @@ ParsedSms? parseBankSms(SmsMessage sms) {
     merchant: merchant,
     last4: last4,
     isCard: isCard,
+    cardBillPayment: cardBillPayment ||
+        (!income &&
+            RegExp(r'\b(cred\.club|cred club|billdesk.*card|card ?bill|creditcard)\b',
+                    caseSensitive: false)
+                .hasMatch(body)),
+    paidCardLast4: paidCardLast4,
     date: date,
     body: body,
   );

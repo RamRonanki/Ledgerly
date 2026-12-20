@@ -69,6 +69,20 @@ void main() {
     expect(s.income, true);
     expect(s.accountKey, "card:9724");
     expect(s.merchant, "Card payment");
+    expect(s.cardBillPayment, true);
+  });
+
+  test("bank debit paying a credit card bill", () {
+    ParsedSms s = p("Rs.12,000.00 debited from A/c XX5641 on 19-12-26 towards HDFC Bank Credit Card XX9724 payment. Not You? Call 18002586161")!;
+    expect(s.income, false);
+    expect(s.accountKey, "acct:5641");
+    expect(s.cardBillPayment, true);
+    expect(s.paidCardLast4, "9724");
+  });
+
+  test("CRED payment from account is a card bill", () {
+    ParsedSms s = p("Sent Rs.5000.00\nFrom HDFC Bank A/C *5641\nTo CRED\nOn 19/12/26\nRef 123456789012\nVPA cred.club@axisb")!;
+    expect(s.cardBillPayment, true);
   });
 
   test("ignores OTPs, declines, due reminders and mandates", () {

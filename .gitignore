@@ -1,0 +1,6 @@
+# Miscellaneous
+/.vscode/
+
+# IDE
+.idea/
+*.iml

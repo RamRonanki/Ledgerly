@@ -1,3 +1,4 @@
+import 'package:budget/struct/creditCard.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -116,6 +117,11 @@ Future<void> setUpcomingNotifications(context) async {
       print(e.toString() +
           " Error setting up notifications for upcoming transactions");
     }
+  }
+  try {
+    await scheduleCreditCardNotifications();
+  } catch (e) {
+    print(e.toString() + " Error setting up credit card bill reminders");
   }
   return;
 }

@@ -81,6 +81,33 @@ class $WalletsTable extends Wallets
           defaultValue: const Constant(null))
       .withConverter<List<HomePageWidgetDisplay>?>(
           $WalletsTable.$converterhomePageWidgetDisplayn);
+  static const VerificationMeta _isCreditCardMeta =
+      const VerificationMeta('isCreditCard');
+  @override
+  late final GeneratedColumn<bool> isCreditCard = GeneratedColumn<bool>(
+      'is_credit_card', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_credit_card" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _creditLimitMeta =
+      const VerificationMeta('creditLimit');
+  @override
+  late final GeneratedColumn<double> creditLimit = GeneratedColumn<double>(
+      'credit_limit', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _billingDayMeta =
+      const VerificationMeta('billingDay');
+  @override
+  late final GeneratedColumn<int> billingDay = GeneratedColumn<int>(
+      'billing_day', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _dueDayMeta = const VerificationMeta('dueDay');
+  @override
+  late final GeneratedColumn<int> dueDay = GeneratedColumn<int>(
+      'due_day', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         walletPk,
@@ -92,7 +119,11 @@ class $WalletsTable extends Wallets
         order,
         currency,
         decimals,
-        homePageWidgetDisplay
+        homePageWidgetDisplay,
+        isCreditCard,
+        creditLimit,
+        billingDay,
+        dueDay
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -148,6 +179,28 @@ class $WalletsTable extends Wallets
       context.handle(_decimalsMeta,
           decimals.isAcceptableOrUnknown(data['decimals']!, _decimalsMeta));
     }
+    if (data.containsKey('is_credit_card')) {
+      context.handle(
+          _isCreditCardMeta,
+          isCreditCard.isAcceptableOrUnknown(
+              data['is_credit_card']!, _isCreditCardMeta));
+    }
+    if (data.containsKey('credit_limit')) {
+      context.handle(
+          _creditLimitMeta,
+          creditLimit.isAcceptableOrUnknown(
+              data['credit_limit']!, _creditLimitMeta));
+    }
+    if (data.containsKey('billing_day')) {
+      context.handle(
+          _billingDayMeta,
+          billingDay.isAcceptableOrUnknown(
+              data['billing_day']!, _billingDayMeta));
+    }
+    if (data.containsKey('due_day')) {
+      context.handle(_dueDayMeta,
+          dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta));
+    }
     return context;
   }
 
@@ -178,6 +231,14 @@ class $WalletsTable extends Wallets
       homePageWidgetDisplay: $WalletsTable.$converterhomePageWidgetDisplayn
           .fromSql(attachedDatabase.typeMapping.read(DriftSqlType.string,
               data['${effectivePrefix}home_page_widget_display'])),
+      isCreditCard: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_credit_card'])!,
+      creditLimit: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}credit_limit']),
+      billingDay: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}billing_day']),
+      dueDay: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}due_day']),
     );
   }
 
@@ -206,6 +267,10 @@ class TransactionWallet extends DataClass
   final String? currency;
   final int decimals;
   final List<HomePageWidgetDisplay>? homePageWidgetDisplay;
+  final bool isCreditCard;
+  final double? creditLimit;
+  final int? billingDay;
+  final int? dueDay;
   const TransactionWallet(
       {required this.walletPk,
       required this.name,
@@ -216,7 +281,11 @@ class TransactionWallet extends DataClass
       required this.order,
       this.currency,
       required this.decimals,
-      this.homePageWidgetDisplay});
+      this.homePageWidgetDisplay,
+      required this.isCreditCard,
+      this.creditLimit,
+      this.billingDay,
+      this.dueDay});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -242,6 +311,16 @@ class TransactionWallet extends DataClass
           .$converterhomePageWidgetDisplayn
           .toSql(homePageWidgetDisplay));
     }
+    map['is_credit_card'] = Variable<bool>(isCreditCard);
+    if (!nullToAbsent || creditLimit != null) {
+      map['credit_limit'] = Variable<double>(creditLimit);
+    }
+    if (!nullToAbsent || billingDay != null) {
+      map['billing_day'] = Variable<int>(billingDay);
+    }
+    if (!nullToAbsent || dueDay != null) {
+      map['due_day'] = Variable<int>(dueDay);
+    }
     return map;
   }
 
@@ -266,6 +345,15 @@ class TransactionWallet extends DataClass
       homePageWidgetDisplay: homePageWidgetDisplay == null && nullToAbsent
           ? const Value.absent()
           : Value(homePageWidgetDisplay),
+      isCreditCard: Value(isCreditCard),
+      creditLimit: creditLimit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditLimit),
+      billingDay: billingDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(billingDay),
+      dueDay:
+          dueDay == null && nullToAbsent ? const Value.absent() : Value(dueDay),
     );
   }
 
@@ -285,6 +373,10 @@ class TransactionWallet extends DataClass
       decimals: serializer.fromJson<int>(json['decimals']),
       homePageWidgetDisplay: serializer.fromJson<List<HomePageWidgetDisplay>?>(
           json['homePageWidgetDisplay']),
+      isCreditCard: serializer.fromJson<bool>(json['isCreditCard']),
+      creditLimit: serializer.fromJson<double?>(json['creditLimit']),
+      billingDay: serializer.fromJson<int?>(json['billingDay']),
+      dueDay: serializer.fromJson<int?>(json['dueDay']),
     );
   }
   @override
@@ -302,6 +394,10 @@ class TransactionWallet extends DataClass
       'decimals': serializer.toJson<int>(decimals),
       'homePageWidgetDisplay': serializer
           .toJson<List<HomePageWidgetDisplay>?>(homePageWidgetDisplay),
+      'isCreditCard': serializer.toJson<bool>(isCreditCard),
+      'creditLimit': serializer.toJson<double?>(creditLimit),
+      'billingDay': serializer.toJson<int?>(billingDay),
+      'dueDay': serializer.toJson<int?>(dueDay),
     };
   }
 
@@ -316,7 +412,11 @@ class TransactionWallet extends DataClass
           Value<String?> currency = const Value.absent(),
           int? decimals,
           Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay =
-              const Value.absent()}) =>
+              const Value.absent(),
+          bool? isCreditCard,
+          Value<double?> creditLimit = const Value.absent(),
+          Value<int?> billingDay = const Value.absent(),
+          Value<int?> dueDay = const Value.absent()}) =>
       TransactionWallet(
         walletPk: walletPk ?? this.walletPk,
         name: name ?? this.name,
@@ -332,6 +432,10 @@ class TransactionWallet extends DataClass
         homePageWidgetDisplay: homePageWidgetDisplay.present
             ? homePageWidgetDisplay.value
             : this.homePageWidgetDisplay,
+        isCreditCard: isCreditCard ?? this.isCreditCard,
+        creditLimit: creditLimit.present ? creditLimit.value : this.creditLimit,
+        billingDay: billingDay.present ? billingDay.value : this.billingDay,
+        dueDay: dueDay.present ? dueDay.value : this.dueDay,
       );
   TransactionWallet copyWithCompanion(WalletsCompanion data) {
     return TransactionWallet(
@@ -350,6 +454,14 @@ class TransactionWallet extends DataClass
       homePageWidgetDisplay: data.homePageWidgetDisplay.present
           ? data.homePageWidgetDisplay.value
           : this.homePageWidgetDisplay,
+      isCreditCard: data.isCreditCard.present
+          ? data.isCreditCard.value
+          : this.isCreditCard,
+      creditLimit:
+          data.creditLimit.present ? data.creditLimit.value : this.creditLimit,
+      billingDay:
+          data.billingDay.present ? data.billingDay.value : this.billingDay,
+      dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
     );
   }
 
@@ -365,14 +477,31 @@ class TransactionWallet extends DataClass
           ..write('order: $order, ')
           ..write('currency: $currency, ')
           ..write('decimals: $decimals, ')
-          ..write('homePageWidgetDisplay: $homePageWidgetDisplay')
+          ..write('homePageWidgetDisplay: $homePageWidgetDisplay, ')
+          ..write('isCreditCard: $isCreditCard, ')
+          ..write('creditLimit: $creditLimit, ')
+          ..write('billingDay: $billingDay, ')
+          ..write('dueDay: $dueDay')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(walletPk, name, colour, iconName, dateCreated,
-      dateTimeModified, order, currency, decimals, homePageWidgetDisplay);
+  int get hashCode => Object.hash(
+      walletPk,
+      name,
+      colour,
+      iconName,
+      dateCreated,
+      dateTimeModified,
+      order,
+      currency,
+      decimals,
+      homePageWidgetDisplay,
+      isCreditCard,
+      creditLimit,
+      billingDay,
+      dueDay);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -386,7 +515,11 @@ class TransactionWallet extends DataClass
           other.order == this.order &&
           other.currency == this.currency &&
           other.decimals == this.decimals &&
-          other.homePageWidgetDisplay == this.homePageWidgetDisplay);
+          other.homePageWidgetDisplay == this.homePageWidgetDisplay &&
+          other.isCreditCard == this.isCreditCard &&
+          other.creditLimit == this.creditLimit &&
+          other.billingDay == this.billingDay &&
+          other.dueDay == this.dueDay);
 }
 
 class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
@@ -400,6 +533,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
   final Value<String?> currency;
   final Value<int> decimals;
   final Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay;
+  final Value<bool> isCreditCard;
+  final Value<double?> creditLimit;
+  final Value<int?> billingDay;
+  final Value<int?> dueDay;
   final Value<int> rowid;
   const WalletsCompanion({
     this.walletPk = const Value.absent(),
@@ -412,6 +549,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
     this.currency = const Value.absent(),
     this.decimals = const Value.absent(),
     this.homePageWidgetDisplay = const Value.absent(),
+    this.isCreditCard = const Value.absent(),
+    this.creditLimit = const Value.absent(),
+    this.billingDay = const Value.absent(),
+    this.dueDay = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WalletsCompanion.insert({
@@ -425,6 +566,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
     this.currency = const Value.absent(),
     this.decimals = const Value.absent(),
     this.homePageWidgetDisplay = const Value.absent(),
+    this.isCreditCard = const Value.absent(),
+    this.creditLimit = const Value.absent(),
+    this.billingDay = const Value.absent(),
+    this.dueDay = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : name = Value(name),
         order = Value(order);
@@ -439,6 +584,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
     Expression<String>? currency,
     Expression<int>? decimals,
     Expression<String>? homePageWidgetDisplay,
+    Expression<bool>? isCreditCard,
+    Expression<double>? creditLimit,
+    Expression<int>? billingDay,
+    Expression<int>? dueDay,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -453,6 +602,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
       if (decimals != null) 'decimals': decimals,
       if (homePageWidgetDisplay != null)
         'home_page_widget_display': homePageWidgetDisplay,
+      if (isCreditCard != null) 'is_credit_card': isCreditCard,
+      if (creditLimit != null) 'credit_limit': creditLimit,
+      if (billingDay != null) 'billing_day': billingDay,
+      if (dueDay != null) 'due_day': dueDay,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -468,6 +621,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
       Value<String?>? currency,
       Value<int>? decimals,
       Value<List<HomePageWidgetDisplay>?>? homePageWidgetDisplay,
+      Value<bool>? isCreditCard,
+      Value<double?>? creditLimit,
+      Value<int?>? billingDay,
+      Value<int?>? dueDay,
       Value<int>? rowid}) {
     return WalletsCompanion(
       walletPk: walletPk ?? this.walletPk,
@@ -481,6 +638,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
       decimals: decimals ?? this.decimals,
       homePageWidgetDisplay:
           homePageWidgetDisplay ?? this.homePageWidgetDisplay,
+      isCreditCard: isCreditCard ?? this.isCreditCard,
+      creditLimit: creditLimit ?? this.creditLimit,
+      billingDay: billingDay ?? this.billingDay,
+      dueDay: dueDay ?? this.dueDay,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -520,6 +681,18 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
           .$converterhomePageWidgetDisplayn
           .toSql(homePageWidgetDisplay.value));
     }
+    if (isCreditCard.present) {
+      map['is_credit_card'] = Variable<bool>(isCreditCard.value);
+    }
+    if (creditLimit.present) {
+      map['credit_limit'] = Variable<double>(creditLimit.value);
+    }
+    if (billingDay.present) {
+      map['billing_day'] = Variable<int>(billingDay.value);
+    }
+    if (dueDay.present) {
+      map['due_day'] = Variable<int>(dueDay.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -539,6 +712,10 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
           ..write('currency: $currency, ')
           ..write('decimals: $decimals, ')
           ..write('homePageWidgetDisplay: $homePageWidgetDisplay, ')
+          ..write('isCreditCard: $isCreditCard, ')
+          ..write('creditLimit: $creditLimit, ')
+          ..write('billingDay: $billingDay, ')
+          ..write('dueDay: $dueDay, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6607,6 +6784,10 @@ typedef $$WalletsTableCreateCompanionBuilder = WalletsCompanion Function({
   Value<String?> currency,
   Value<int> decimals,
   Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay,
+  Value<bool> isCreditCard,
+  Value<double?> creditLimit,
+  Value<int?> billingDay,
+  Value<int?> dueDay,
   Value<int> rowid,
 });
 typedef $$WalletsTableUpdateCompanionBuilder = WalletsCompanion Function({
@@ -6620,6 +6801,10 @@ typedef $$WalletsTableUpdateCompanionBuilder = WalletsCompanion Function({
   Value<String?> currency,
   Value<int> decimals,
   Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay,
+  Value<bool> isCreditCard,
+  Value<double?> creditLimit,
+  Value<int?> billingDay,
+  Value<int?> dueDay,
   Value<int> rowid,
 });
 
@@ -6750,6 +6935,18 @@ class $$WalletsTableFilterComposer
       get homePageWidgetDisplay => $composableBuilder(
           column: $table.homePageWidgetDisplay,
           builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<bool> get isCreditCard => $composableBuilder(
+      column: $table.isCreditCard, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get creditLimit => $composableBuilder(
+      column: $table.creditLimit, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get billingDay => $composableBuilder(
+      column: $table.billingDay, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnFilters(column));
 
   Expression<bool> objectivesRefs(
       Expression<bool> Function($$ObjectivesTableFilterComposer f) f) {
@@ -6898,6 +7095,19 @@ class $$WalletsTableOrderingComposer
   ColumnOrderings<String> get homePageWidgetDisplay => $composableBuilder(
       column: $table.homePageWidgetDisplay,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isCreditCard => $composableBuilder(
+      column: $table.isCreditCard,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get creditLimit => $composableBuilder(
+      column: $table.creditLimit, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get billingDay => $composableBuilder(
+      column: $table.billingDay, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnOrderings(column));
 }
 
 class $$WalletsTableAnnotationComposer
@@ -6939,6 +7149,18 @@ class $$WalletsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<List<HomePageWidgetDisplay>?, String>
       get homePageWidgetDisplay => $composableBuilder(
           column: $table.homePageWidgetDisplay, builder: (column) => column);
+
+  GeneratedColumn<bool> get isCreditCard => $composableBuilder(
+      column: $table.isCreditCard, builder: (column) => column);
+
+  GeneratedColumn<double> get creditLimit => $composableBuilder(
+      column: $table.creditLimit, builder: (column) => column);
+
+  GeneratedColumn<int> get billingDay => $composableBuilder(
+      column: $table.billingDay, builder: (column) => column);
+
+  GeneratedColumn<int> get dueDay =>
+      $composableBuilder(column: $table.dueDay, builder: (column) => column);
 
   Expression<T> objectivesRefs<T extends Object>(
       Expression<T> Function($$ObjectivesTableAnnotationComposer a) f) {
@@ -7087,6 +7309,10 @@ class $$WalletsTableTableManager extends RootTableManager<
             Value<int> decimals = const Value.absent(),
             Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay =
                 const Value.absent(),
+            Value<bool> isCreditCard = const Value.absent(),
+            Value<double?> creditLimit = const Value.absent(),
+            Value<int?> billingDay = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               WalletsCompanion(
@@ -7100,6 +7326,10 @@ class $$WalletsTableTableManager extends RootTableManager<
             currency: currency,
             decimals: decimals,
             homePageWidgetDisplay: homePageWidgetDisplay,
+            isCreditCard: isCreditCard,
+            creditLimit: creditLimit,
+            billingDay: billingDay,
+            dueDay: dueDay,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -7114,6 +7344,10 @@ class $$WalletsTableTableManager extends RootTableManager<
             Value<int> decimals = const Value.absent(),
             Value<List<HomePageWidgetDisplay>?> homePageWidgetDisplay =
                 const Value.absent(),
+            Value<bool> isCreditCard = const Value.absent(),
+            Value<double?> creditLimit = const Value.absent(),
+            Value<int?> billingDay = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               WalletsCompanion.insert(
@@ -7127,6 +7361,10 @@ class $$WalletsTableTableManager extends RootTableManager<
             currency: currency,
             decimals: decimals,
             homePageWidgetDisplay: homePageWidgetDisplay,
+            isCreditCard: isCreditCard,
+            creditLimit: creditLimit,
+            billingDay: billingDay,
+            dueDay: dueDay,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

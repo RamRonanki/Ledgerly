@@ -36,6 +36,7 @@ Future<bool> createDefaultCategories() async {
 
 TransactionWallet defaultWallet() {
   return TransactionWallet(
+    isCreditCard: false,
     walletPk: "0",
     name: "default-account-name".tr(),
     dateCreated: DateTime.now(),

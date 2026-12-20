@@ -1541,7 +1541,7 @@ Future<bool> saveDriveFileToDevice(
     return true;
   } catch (e) {
     if (customDirectory == null) {
-      String? selectedDirectory = await FilePicker.platform.getDirectoryPath();
+      String? selectedDirectory = await FilePicker.getDirectoryPath();
       if (selectedDirectory == null) {
         openSnackbar(SnackbarMessage(
           title: "error-exporting".tr(),

@@ -923,5 +923,7 @@
   "sms-passed-through": "passed through, from {from} to {to}",
   "sms-transfer": "Transfer, not income or spending",
   "sms-notify": "Notify me about new bank SMS",
-  "sms-notify-description": "Tap the notification to categorise and add it"
+  "sms-notify-description": "Tap the notification to categorise and add it",
+  "credits": "Credits",
+  "based-on-cashew": "Based on Cashew by James Kokoska, open source under GPL-3.0"
 }

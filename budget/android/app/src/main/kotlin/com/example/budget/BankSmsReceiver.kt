@@ -43,7 +43,8 @@ class BankSmsReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
         val bySender = messages.groupBy { it.originatingAddress ?: "" }
         for ((sender, parts) in bySender) {
-            if (!sender.contains(filter, ignoreCase = true)) continue
+            val senders = filter.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            if (senders.none { sender.contains(it, ignoreCase = true) }) continue
             val body = parts.joinToString("") { it.messageBody ?: "" }
             if (notMoney.containsMatchIn(body) || !moneyMoved.containsMatchIn(body)) continue
             val value = amount.find(body)?.groupValues?.get(2) ?: continue

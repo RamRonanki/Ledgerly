@@ -127,6 +127,110 @@ Future<List<SmsMessage>> readBankSms({int limit = smsReadLimit}) async {
   ];
 }
 
+/// Picks a category, then always offers its subcategories (with + to
+/// create one, or None). Returns (null, null) if cancelled.
+Future<(TransactionCategory?, TransactionCategory?)> pickCategoryAndSubcategory(
+BuildContext context, {
+bool? income,
+TransactionCategory? current,
+TransactionCategory? currentSub,
+}) async {
+  TransactionCategory? main;
+  await openBottomSheet(
+    context,
+    PopupFramework(
+      title: "select-category".tr(),
+      child: SelectCategory(
+        selectedCategory: current,
+        selectedIncome: income,
+        setSelectedCategory: (TransactionCategory c) => main = c,
+      ),
+    ),
+  );
+  if (main == null) return (null, null);
+  // Always offer subcategories, with + to create one on the spot
+  TransactionCategory? sub;
+  bool none = false;
+  dynamic result = await openBottomSheet(
+    context,
+    PopupFramework(
+      title: "select-subcategory".tr(),
+      subtitle: "sms-subcategory-hint".tr(namedArgs: {"category": main!.name}),
+      child: SelectCategory(
+        selectedCategory:
+            currentSub?.mainCategoryPk == main!.categoryPk ? currentSub : null,
+        setSelectedCategory: (TransactionCategory c) => sub = c,
+        mainCategoryPks: [main!.categoryPk],
+        selectedIncome: main!.income,
+        allowRearrange: false,
+        header: [
+          LayoutBuilder(builder: (context, constraints) {
+            double size = constraints.maxWidth < 70 ? constraints.maxWidth : 66;
+            return Column(
+              children: [
+                Tappable(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  borderRadius: 18,
+                  onTap: () {
+                    none = true;
+                    Navigator.pop(context, false);
+                  },
+                  child: SizedBox(
+                    height: size,
+                    width: size,
+                    child: Icon(Icons.block_rounded, size: 40),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: TextFont(
+                    text: "none".tr(),
+                    fontSize: 10,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            );
+          }),
+        ],
+      ),
+    ),
+  );
+  if (result is TransactionCategory) sub = result;
+return (main, sub);
+}
+
+Future<String> createWalletForSms(
+  {required bool isCard, String? last4}) async {
+  List<TransactionWallet> wallets = await database.getAllWallets();
+  TransactionWallet base = wallets.firstWhere(
+      (w) => w.walletPk == appStateSettings["selectedWalletPk"],
+      orElse: () => wallets.first);
+  String name =
+      (isCard ? "HDFC Card ••" : "HDFC ••") + (last4 ?? "");
+  int rowId = await database.createOrUpdateWallet(
+    insert: true,
+    TransactionWallet(
+      walletPk: "-1",
+      name: name,
+      colour: null,
+      iconName: null,
+      dateCreated: DateTime.now(),
+      dateTimeModified: null,
+      order: wallets.length,
+      currency: base.currency,
+      decimals: base.decimals,
+      homePageWidgetDisplay: defaultWalletHomePageWidgetDisplay,
+      isCreditCard: isCard,
+      billingDay: isCard ? 1 : null,
+      dueDay: isCard ? 20 : null,
+    ),
+  );
+  return (await database.getWalletFromRowId(rowId)).walletPk;
+}
+
+
 class _Row {
   _Row(this.sms);
   final ParsedSms sms;
@@ -440,72 +544,10 @@ class _SmsImportPageState extends State<SmsImportPage> {
   }
 
   Future<void> chooseCategory(_Row r) async {
-    TransactionCategory? main;
-    await openBottomSheet(
-      context,
-      PopupFramework(
-        title: "select-category".tr(),
-        child: SelectCategory(
-          selectedCategory: r.category,
-          selectedIncome: r.sms.income,
-          setSelectedCategory: (TransactionCategory c) => main = c,
-        ),
-      ),
-    );
+    var (TransactionCategory? main, TransactionCategory? sub) =
+        await pickCategoryAndSubcategory(context,
+            income: r.sms.income, current: r.category, currentSub: r.subCategory);
     if (main == null || !mounted) return;
-    // Always offer subcategories, with + to create one on the spot
-    TransactionCategory? sub;
-    bool none = false;
-    dynamic result = await openBottomSheet(
-      context,
-      PopupFramework(
-        title: "select-subcategory".tr(),
-        subtitle: "sms-subcategory-hint".tr(namedArgs: {"category": main!.name}),
-        child: SelectCategory(
-          selectedCategory:
-              r.subCategory?.mainCategoryPk == main!.categoryPk ? r.subCategory : null,
-          setSelectedCategory: (TransactionCategory c) => sub = c,
-          mainCategoryPks: [main!.categoryPk],
-          selectedIncome: main!.income,
-          allowRearrange: false,
-          header: [
-            LayoutBuilder(builder: (context, constraints) {
-              double size = constraints.maxWidth < 70 ? constraints.maxWidth : 66;
-              return Column(
-                children: [
-                  Tappable(
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                    borderRadius: 18,
-                    onTap: () {
-                      none = true;
-                      Navigator.pop(context, false);
-                    },
-                    child: SizedBox(
-                      height: size,
-                      width: size,
-                      child: Icon(Icons.block_rounded, size: 40),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: TextFont(
-                      text: "none".tr(),
-                      fontSize: 10,
-                      maxLines: 1,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-    if (result is TransactionCategory) sub = result;
-    if (sub == null && !none && result == null) {
-      // Closed without choosing: keep just the main category
-    }
     r.category = main;
     r.subCategory = sub;
     r.suggestion = null;
@@ -616,33 +658,8 @@ class _SmsImportPageState extends State<SmsImportPage> {
     if (mounted) setState(() {});
   }
 
-  Future<String> createWalletFor(ParsedSms sample) async {
-    List<TransactionWallet> wallets = await database.getAllWallets();
-    TransactionWallet base = wallets.firstWhere(
-        (w) => w.walletPk == appStateSettings["selectedWalletPk"],
-        orElse: () => wallets.first);
-    String name =
-        (sample.isCard ? "HDFC Card ••" : "HDFC ••") + (sample.last4 ?? "");
-    int rowId = await database.createOrUpdateWallet(
-      insert: true,
-      TransactionWallet(
-        walletPk: "-1",
-        name: name,
-        colour: null,
-        iconName: null,
-        dateCreated: DateTime.now(),
-        dateTimeModified: null,
-        order: wallets.length,
-        currency: base.currency,
-        decimals: base.decimals,
-        homePageWidgetDisplay: defaultWalletHomePageWidgetDisplay,
-        isCreditCard: sample.isCard,
-        billingDay: sample.isCard ? 1 : null,
-        dueDay: sample.isCard ? 20 : null,
-      ),
-    );
-    return (await database.getWalletFromRowId(rowId)).walletPk;
-  }
+  Future<String> createWalletFor(ParsedSms sample) =>
+      createWalletForSms(isCard: sample.isCard, last4: sample.last4);
 
   String? walletFor(_Row r) =>
       r.walletPk ?? (r.sms.last4 == null ? null : accountMap[r.sms.accountKey]);

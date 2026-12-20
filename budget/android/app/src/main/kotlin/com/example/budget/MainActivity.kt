@@ -85,11 +85,14 @@ class MainActivity : FlutterFragmentActivity() {
     /** Newest first. Only messages whose sender contains [senderContains]. */
     private fun readInbox(limit: Int, senderContains: String): List<Map<String, Any?>> {
         val out = mutableListOf<Map<String, Any?>>()
+        // "HDFC, ICICI" -> either sender
+        val senders = senderContains.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            .ifEmpty { listOf("HDFC") }
         contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI,
             arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-            "${Telephony.Sms.ADDRESS} LIKE ?",
-            arrayOf("%$senderContains%"),
+            senders.joinToString(" OR ") { "${Telephony.Sms.ADDRESS} LIKE ?" },
+            senders.map { "%$it%" }.toTypedArray(),
             "${Telephony.Sms.DATE} DESC",
         )?.use { c ->
             val id = c.getColumnIndexOrThrow(Telephony.Sms._ID)

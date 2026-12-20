@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
 import 'package:drift/drift.dart';
 
 /// On-device category suggestions, learned from your own Cashew history.
@@ -32,7 +33,7 @@ class SmartCategoryInput {
   final DateTime date;
 }
 
-enum SmartSuggestionSource { titleMemory, learnedModel, keywordRule }
+enum SmartSuggestionSource { yourRule, titleMemory, learnedModel, keywordRule }
 
 class SmartCategorySuggestion {
   const SmartCategorySuggestion({
@@ -308,14 +309,48 @@ class SmartCategoriser {
   final KeywordRules rules = const KeywordRules();
   List<TransactionCategory> categories = [];
 
+  /// Your own rules: keyword -> "categoryPk" or "categoryPk|subPk".
+  /// They always win, so you can correct the model directly.
+  Map<String, String> userRules = {};
+  int examplesLearned = 0;
+
+  SmartCategorySuggestion? ruleFor(String title) {
+    String lower = title.toLowerCase();
+    String normal = normaliseTitle(title);
+    // Longest keyword first, so "amazon prime" beats "amazon"
+    List<String> keys = userRules.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    for (String k in keys) {
+      String key = k.toLowerCase().trim();
+      if (key.isEmpty) continue;
+      if (lower.contains(key) ||
+          RegExp('\\b${RegExp.escape(normaliseTitle(key))}\\b').hasMatch(normal)) {
+        var (category, sub) = _decode(userRules[k]!);
+        return SmartCategorySuggestion(
+          categoryPk: category,
+          subCategoryPk: sub,
+          confidence: 0.99,
+          source: SmartSuggestionSource.yourRule,
+        );
+      }
+    }
+    return null;
+  }
+
   void learn(SmartCategoryInput input, String categoryPk, String? subPk) {
     String label = _encode(categoryPk, subPk);
     memory.learn(input, label);
     model.learn(input, label);
+    examplesLearned++;
   }
 
   SmartCategorySuggestion? suggest(SmartCategoryInput input) {
     if (input.title.trim().length < 2) return null;
+    SmartCategorySuggestion? rule = ruleFor(input.title);
+    if (rule != null &&
+        categories.any((c) => c.categoryPk == rule.categoryPk)) {
+      return rule;
+    }
     SmartCategorySuggestion? remembered = memory.suggest(input);
     SmartCategorySuggestion? learned = model.suggest(input);
     SmartCategorySuggestion? result;
@@ -396,6 +431,9 @@ class SmartCategoryService {
     SmartCategoriser c = SmartCategoriser();
     c.categories =
         await database.getAllCategories(includeSubCategories: true);
+    c.userRules = Map<String, String>.from(
+        (appStateSettings["smartCategoryRules"] as Map?)?.cast<String, String>() ??
+            {});
     List<Transaction> history = await (database.select(database.transactions)
           ..where((t) => t.categoryFk.equals("0").not())
           ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)])
@@ -425,6 +463,17 @@ class SmartCategoryService {
       SmartCategoryInput input, String categoryPk, String? subPk) async {
     (await _get()).learn(input, categoryPk, subPk);
   }
+
+  /// Rebuilds from the database now; returns how many transactions it
+  /// learned from.
+  Future<int> retrain() async {
+    invalidate();
+    return (await _get()).examplesLearned;
+  }
+
+  /// Suggestion without the minimum-confidence cut, for the training screen.
+  Future<SmartCategorySuggestion?> explain(SmartCategoryInput input) async =>
+      (await _get()).suggest(input);
 
   /// Warms the model up so the first suggestion is instant.
   Future<void> prepare() async {

@@ -73,4 +73,15 @@ void main() {
     expect(c.suggest(input("Gym")), isNull);
     expect(c.suggest(input(" ")), isNull);
   });
+
+  test("your rules beat history and the model", () {
+    for (int i = 0; i < 3; i++) {
+      c.learn(input("Foodbook"), "groceries", null);
+    }
+    c.userRules = {"foodbook": "dining", "amazon prime": "shopping|amazon"};
+    SmartCategorySuggestion? s = c.suggest(input("FOODBOOK order 12"));
+    expect(s?.categoryPk, "dining");
+    expect(s?.source, SmartSuggestionSource.yourRule);
+    expect(c.suggest(input("Amazon Prime renewal"))?.subCategoryPk, "amazon");
+  });
 }

@@ -30,15 +30,14 @@ import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:device_preview/device_preview.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:flutter_native_timezone/flutter_native_timezone.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'firebase_options.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 // Requires hot restart when changed
-bool enableDevicePreview = false && kDebugMode;
 bool allowDebugFlags = true || kIsWeb;
 bool allowDangerousDebugFlags = kDebugMode;
 
@@ -58,15 +57,18 @@ void main() async {
       .decode(await rootBundle.loadString('assets/static/language-names.json'));
   await initializeSettings();
   tz.initializeTimeZones();
-  final String? locationName = await FlutterNativeTimezone.getLocalTimezone();
-  tz.setLocalLocation(tz.getLocation(locationName ?? "America/New_York"));
+  try {
+    final String locationName =
+        (await FlutterTimezone.getLocalTimezone()).identifier;
+    tz.setLocalLocation(tz.getLocation(locationName));
+  } catch (e) {
+    tz.setLocalLocation(tz.getLocation("America/New_York"));
+  }
   iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
       .compareTo((b.mostLikelyCategoryName ?? b.icon)));
   setHighRefreshRate();
   runApp(
-    DevicePreview(
-      enabled: enableDevicePreview,
-      builder: (context) => EasyLocalization(
+    EasyLocalization(
         useOnlyLangCode: true,
         supportedLocales: [
           for (String languageCode in supportedLanguagesSet)
@@ -77,7 +79,6 @@ void main() async {
         child: RestartApp(
           child: InitializeApp(key: appStateKey),
         ),
-      ),
     ),
   );
 }
@@ -125,8 +126,7 @@ class App extends StatelessWidget {
       showPerformanceOverlay: kProfileMode,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
-      locale:
-          enableDevicePreview ? DevicePreview.locale(context) : context.locale,
+      locale: context.locale,
       shortcuts: shortcuts,
       actions: keyboardIntents,
       themeAnimationDuration: Duration(milliseconds: 300),

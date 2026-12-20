@@ -88,7 +88,7 @@ Future saveCSV(
     return true;
   } catch (e) {
     if (customDirectory == null) {
-      String? selectedDirectory = await FilePicker.platform.getDirectoryPath();
+      String? selectedDirectory = await FilePicker.getDirectoryPath();
       if (selectedDirectory == null) {
         openSnackbar(SnackbarMessage(
           title: "error-exporting".tr(),
@@ -290,7 +290,7 @@ class ExportCSV extends StatelessWidget {
       List<List<dynamic>> csvData = [];
       csvData.add(output.first.keys.toList()); // Add first row headers
       csvData.addAll(output.map((map) => map.values.toList()));
-      String csv = ListToCsvConverter().convert(csvData);
+      String csv = Csv().encode(csvData);
 
       String fileName = "cashew-" +
           DateTime.now()

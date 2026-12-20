@@ -36,9 +36,9 @@ import 'package:path/path.dart' as p;
 
 Future<bool> importDBFileFromDevice(BuildContext context) async {
   // For some reason, iOS does not let us select SQL files if we limit
-  FilePickerResult? result = getPlatform() == PlatformOS.isIOS
-      ? await FilePicker.platform.pickFiles()
-      : await FilePicker.platform.pickFiles(
+  PlatformFile? result = getPlatform() == PlatformOS.isIOS
+      ? await FilePicker.pickFile()
+      : await FilePicker.pickFile(
           allowedExtensions: ['sql', 'sqlite'],
           type: FileType.custom,
         );
@@ -52,14 +52,8 @@ Future<bool> importDBFileFromDevice(BuildContext context) async {
     ));
     return false;
   }
-  if (kIsWeb) {
-    List<int> fileBytes = result.files.single.bytes!;
-    await overwriteDefaultDB(fileBytes);
-  } else {
-    File file = File(result.files.single.path ?? "");
-    Uint8List fileBytes = await file.readAsBytes();
-    await overwriteDefaultDB(fileBytes);
-  }
+  Uint8List fileBytes = await result.readAsBytes();
+  await overwriteDefaultDB(fileBytes);
   resetLanguageToSystem(context);
   await updateSettings("databaseJustImported", true,
       pagesNeedingRefresh: [], updateGlobalState: false);

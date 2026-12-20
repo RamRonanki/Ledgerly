@@ -404,7 +404,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
             },
             touchTooltipData: LineTouchTooltipData(
               maxContentWidth: 170,
-              tooltipBgColor: widget.extraCategorySpots.keys.length <= 0 &&
+              getTooltipColor: (_) => widget.extraCategorySpots.keys.length <= 0 &&
                       (widget.lineColors == null ||
                           (widget.lineColors?.length ?? 0) <= 0)
                   ? widget.color.withOpacity(0.7)
@@ -415,7 +415,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                       amountLight: 0.2,
                       amountDark: 0.05,
                     ).withOpacity(0.8),
-              tooltipRoundedRadius: 8,
+              tooltipBorderRadius: BorderRadius.circular(8),
               fitInsideVertically: true,
               fitInsideHorizontally: true,
               tooltipPadding:

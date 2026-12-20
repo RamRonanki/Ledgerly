@@ -19,7 +19,7 @@ Future<bool> checkBiometrics(
   if (requireAuth == true && biometricsAvailable == true) {
     didAuthenticate = await auth.authenticate(
         localizedReason: message,
-        options: const AuthenticationOptions(biometricOnly: true));
+        biometricOnly: true);
   } else {
     didAuthenticate = true;
   }

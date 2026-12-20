@@ -56,7 +56,7 @@ class _ImportCSVState extends State<ImportCSV> {
 
   Future<String?> _getCSVStringFromBackupFile() async {
     dynamic csvStringOut = await openLoadingPopupTryCatch(() async {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
+      PlatformFile? result = await FilePicker.pickFile(
         allowedExtensions: ['csv'],
         type: FileType.custom,
       );
@@ -64,11 +64,10 @@ class _ImportCSVState extends State<ImportCSV> {
       if (result != null) {
         String csvString;
         if (kIsWeb) {
-          List<int> fileBytes = result.files.single.bytes!;
+          List<int> fileBytes = await result.readAsBytes();
           csvString = utf8.decode(fileBytes);
         } else {
-          File file = File(result.files.single.path ?? "");
-          Uint8List fileBytes = await file.readAsBytes();
+          Uint8List fileBytes = await result.readAsBytes();
           DecodingResult decoded = await CharsetDetector.autoDecode(fileBytes);
           csvString = decoded.string;
         }
@@ -101,11 +100,10 @@ class _ImportCSVState extends State<ImportCSV> {
   Future<void> _assignColumns(String csvString,
       {bool importFromSheets = false}) async {
     try {
-      List<List<String>> fileContents = CsvToListConverter().convert(
-        csvString,
-        eol: '\n',
-        shouldParseNumbers: false,
-      );
+      List<List<String>> fileContents = Csv(autoDetect: false)
+          .decode(csvString)
+          .map((row) => row.map((cell) => cell.toString()).toList())
+          .toList();
       int maxColumns = fileContents.fold(
           0, (prev, element) => element.length > prev ? element.length : prev);
 
@@ -756,7 +754,7 @@ Future saveSampleCSV() async {
       "",
       "",
     ]);
-    String csv = ListToCsvConverter().convert(csvData);
+    String csv = Csv().encode(csvData);
     return saveCSV(csv, "Cashew-csv-template.csv");
   });
   return;

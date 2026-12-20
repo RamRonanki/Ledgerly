@@ -1,4 +1,3 @@
-import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/accountsPage.dart';
@@ -11,11 +10,9 @@ import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/showChangelog.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -93,9 +90,6 @@ class AboutPage extends StatelessWidget {
                   ),
                   Tappable(
                     borderRadius: 10,
-                    onTap: () {
-                      showChangelogForce(context);
-                    },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                           vertical: 0, horizontal: 10),
@@ -112,177 +106,24 @@ class AboutPage extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(height: 5),
+        SizedBox(height: 10),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-          child: Tappable(
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          child: Button(
+            label: "view-app-intro".tr(),
             onTap: () {
-              openUrl("https://github.com/jameskokoska/Cashew");
-            },
-            color: appStateSettings["materialYou"]
-                ? dynamicPastel(
-                    context, Theme.of(context).colorScheme.secondaryContainer,
-                    amountLight: 0.2, amountDark: 0.6)
-                : getColor(context, "lightDarkAccent"),
-            borderRadius: 15,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(MoreIcons.github),
-                      SizedBox(width: 10),
-                      Flexible(
-                        child: TextFont(
-                          text: "app-is-open-source"
-                              .tr(namedArgs: {"app": globalAppName}),
-                          fontSize: 18,
-                          maxLines: 5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        SizedBox(height: 7),
-        Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 15),
-                child: Button(
-                  label: "view-app-intro".tr(),
-                  onTap: () {
-                    pushRoute(
-                      context,
-                      OnBoardingPage(
-                        popNavigationWhenDone: true,
-                        showPreviewDemoButton: false,
-                      ),
-                    );
-                  },
-                  expandedLayout: true,
+              pushRoute(
+                context,
+                OnBoardingPage(
+                  popNavigationWhenDone: true,
+                  showPreviewDemoButton: false,
                 ),
-              ),
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 15),
-                child: Button(
-                  label: "view-changelog".tr(),
-                  onTap: () {
-                    showChangelogForce(context);
-                  },
-                  expandedLayout: true,
-                ),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-          child: Center(
-            child: TextFont(
-              text: "development-team".tr(),
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              textAlign: TextAlign.center,
-              maxLines: 5,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-          child: Tappable(
-            onTap: () {
-              openUrl('mailto:dapperappdeveloper@gmail.com');
+              );
             },
-            onLongPress: () {
-              copyToClipboard("dapperappdeveloper@gmail.com");
-            },
-            color: appStateSettings["materialYou"]
-                ? dynamicPastel(
-                    context, Theme.of(context).colorScheme.secondaryContainer,
-                    amountLight: 0.2, amountDark: 0.6)
-                : getColor(context, "lightDarkAccent"),
-            borderRadius: 15,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
-              child: Column(
-                children: [
-                  TextFont(
-                    text: "lead-developer".tr(),
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                  TextFont(
-                    text: "James",
-                    fontSize: 29,
-                    fontWeight: FontWeight.bold,
-                    textColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                  TextFont(
-                    text: "dapperappdeveloper@gmail.com",
-                    fontSize: 16,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                    textColor: getColor(context, "textLight"),
-                  ),
-                ],
-              ),
-            ),
+            expandedLayout: true,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-          child: Tappable(
-            onTap: () {},
-            color: appStateSettings["materialYou"]
-                ? dynamicPastel(
-                    context, Theme.of(context).colorScheme.secondaryContainer,
-                    amountLight: 0.2, amountDark: 0.6)
-                : getColor(context, "lightDarkAccent"),
-            borderRadius: 15,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
-              child: Column(
-                children: [
-                  TextFont(
-                    text: "database-designer".tr(),
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                  TextFont(
-                    text: "YuYing",
-                    fontSize: 29,
-                    fontWeight: FontWeight.bold,
-                    textColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        SizedBox(height: 15),
+        SizedBox(height: 10),
         Row(
           children: [
             Expanded(
@@ -301,25 +142,6 @@ class AboutPage extends StatelessWidget {
                             "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE." +
                                 "\n\n" +
                                 "exchange-rate-notice-description".tr());
-                  },
-                ),
-              ),
-            )
-          ],
-        ),
-        SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 15),
-                child: Button(
-                  label: "privacy-policy".tr(),
-                  color: Theme.of(context).colorScheme.tertiary,
-                  textColor: Theme.of(context).colorScheme.onTertiary,
-                  expandedLayout: true,
-                  onTap: () {
-                    openUrl("http://cashewapp.web.app/policy.html");
                   },
                 ),
               ),
@@ -418,32 +240,24 @@ class AboutPage extends StatelessWidget {
             textColor: Theme.of(context).colorScheme.onError,
           ),
         ),
-        SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-          child: Center(
-            child: TextFont(
-              text: "made-in-canada".tr() + " " + "🍁",
-              fontSize: 14,
-              textAlign: TextAlign.center,
-              maxLines: 5,
-            ),
-          ),
-        ),
-        SizedBox(height: 20),
+        SizedBox(height: 25),
         HorizontalBreak(),
         SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
           child: Center(
             child: TextFont(
-              text: "graphics".tr(),
-              fontSize: 20,
+              text: "credits".tr(),
+              fontSize: 18,
               fontWeight: FontWeight.bold,
               textAlign: TextAlign.center,
-              maxLines: 5,
             ),
           ),
+        ),
+        // Required attribution: the app is a fork of Cashew (GPL-3.0)
+        AboutInfoBox(
+          title: "based-on-cashew".tr(),
+          link: "https://github.com/jameskokoska/Cashew",
         ),
         AboutInfoBox(
           title: "freepik-credit".tr(),
@@ -456,111 +270,6 @@ class AboutPage extends StatelessWidget {
         AboutInfoBox(
           title: "pch-vector-credit".tr(),
           link: "https://www.freepik.com/author/pch-vector",
-        ),
-        Container(height: 15),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-          child: Center(
-            child: TextFont(
-              text: "major-tools".tr(),
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              textAlign: TextAlign.center,
-              maxLines: 5,
-            ),
-          ),
-        ),
-        AboutInfoBox(
-          title: "Flutter",
-          link: "https://flutter.dev/",
-        ),
-        AboutInfoBox(
-          title: "Google Cloud APIs",
-          link: "https://cloud.google.com/",
-        ),
-        AboutInfoBox(
-          title: "Drift SQL Database",
-          link: "https://drift.simonbinder.eu/",
-        ),
-        AboutInfoBox(
-          title: "FL Charts",
-          link: "https://github.com/imaNNeoFighT/fl_chart",
-        ),
-        AboutInfoBox(
-          title: "exchange-rates-api".tr(),
-          link: "https://github.com/fawazahmed0/currency-api",
-        ),
-        Container(height: 15),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-          child: Center(
-            child: TextFont(
-              text: "translations".tr().capitalizeFirst,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              textAlign: TextAlign.center,
-              maxLines: 5,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-          child: TranslationsHelp(
-            showIcon: false,
-            backgroundColor: (appStateSettings["materialYou"]
-                ? dynamicPastel(
-                    context, Theme.of(context).colorScheme.secondaryContainer,
-                    amountLight: 0.2, amountDark: 0.6)
-                : getColor(context, "lightDarkAccent")),
-          ),
-        ),
-        AboutInfoBox(
-          title: "Italian",
-          list: ["Thomas B."],
-        ),
-        AboutInfoBox(
-          title: "Polish",
-          list: ["Michał S."],
-        ),
-        AboutInfoBox(
-          title: "Serbian",
-          list: ["Jovan P."],
-        ),
-        AboutInfoBox(
-          title: "Swahili",
-          list: ["Anthony K."],
-        ),
-        AboutInfoBox(
-          title: "German",
-          list: ["Fabian S."],
-        ),
-        AboutInfoBox(
-          title: "Arabic",
-          list: ["Dorra Y."],
-        ),
-        AboutInfoBox(
-          title: "Arabic",
-          list: ["Dorra Y."],
-        ),
-        AboutInfoBox(
-          title: "Portuguese",
-          list: ["Alexander G.", "Jean J.", "João P"],
-        ),
-        AboutInfoBox(
-          title: "Bulgarian",
-          list: ["Денислав С."],
-        ),
-        AboutInfoBox(
-          title: "Chinese (Simplified)",
-          list: ["Clyde"],
-        ),
-        AboutInfoBox(
-          title: "Hindi",
-          list: ["Dikshant S."],
-        ),
-        AboutInfoBox(
-          title: "Vietnamese",
-          list: ["Ngọc A."],
         ),
         SizedBox(height: 20),
       ],

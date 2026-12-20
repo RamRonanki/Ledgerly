@@ -906,7 +906,7 @@
   "sms-import": "Import from SMS",
   "sms-import-description": "Add your recent bank and card SMS as transactions",
   "sms-permission-needed": "Cashew needs permission to read SMS to find your bank messages. Nothing leaves your phone.",
-  "sms-import-summary": "Your latest {count} new transactions from bank SMS ({done} already added, {ignored} messages were OTPs, offers or reminders). Tap a row to pick its category, the title to rename the payee (remembered next time), the account line to change the account, and ⇄ to mark it as a transfer. Likely duplicates are unticked. Each choice teaches the model.",
+  "sms-import-summary": "{count} new transactions from bank SMS in the last 3 days ({done} already added, {ignored} messages were OTPs, offers or reminders). Tap a row to pick its category, the title to rename the payee (remembered next time), the account line to change the account, and ⇄ to mark it as a transfer. Likely duplicates are unticked. Each choice teaches the model.",
   "sms-accounts": "Accounts in these messages",
   "sms-choose-wallet": "Choose account",
   "sms-create-wallet": "Create {name}",
@@ -927,5 +927,7 @@
   "credits": "Credits",
   "based-on-cashew": "Based on Cashew by James Kokoska, open source under GPL-3.0",
   "sms-new-found": "{count} new bank transaction(s) to add",
-  "sms-tap-to-add": "tap to add"
+  "sms-tap-to-add": "tap to add",
+  "sms-nothing-recent": "No new bank transactions in the last 3 days.",
+  "sms-show-older": "Show older messages ({count} not added)"
 }

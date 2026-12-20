@@ -175,6 +175,11 @@ class _SmsImportPageState extends State<SmsImportPage> {
   int notTransactions = 0;
   Map<String, String> accountMap = {};
 
+  /// Only the last 3 days, unless you ask for older messages
+  bool showOlder = false;
+  static const Duration recentWindow = Duration(days: 3);
+  int olderHidden = 0;
+
   @override
   void initState() {
     super.initState();
@@ -205,6 +210,8 @@ class _SmsImportPageState extends State<SmsImportPage> {
       List<_Row> newRows = [];
       int skipped = 0;
       int ignored = 0;
+      int older = 0;
+      DateTime since = DateTime.now().subtract(recentWindow);
       for (SmsMessage m in messages) {
         if (done.contains(m.id)) {
           skipped++;
@@ -215,12 +222,17 @@ class _SmsImportPageState extends State<SmsImportPage> {
           ignored++;
           continue;
         }
+        if (!showOlder && parsed.date.isBefore(since)) {
+          older++;
+          continue;
+        }
         if (newRows.length >= smsImportLimit) break;
         newRows.add(_Row(parsed)..title = parsed.merchant);
       }
       await SmartCategoryService.instance.prepare();
       rows = newRows;
       alreadyImported = skipped;
+      olderHidden = older;
       notTransactions = ignored;
       await guessAccounts();
       await analyse();
@@ -766,6 +778,30 @@ class _SmsImportPageState extends State<SmsImportPage> {
             ),
           SizedBox(height: 10),
           for (_Row r in rows) _buildRow(r, allWallets),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: TextFont(
+                text: "sms-nothing-recent".tr(),
+                fontSize: 15,
+                maxLines: 3,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          if (!showOlder && olderHidden > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 20, right: 20, top: 10),
+              child: Button(
+                label: "sms-show-older"
+                    .tr(namedArgs: {"count": olderHidden.toString()}),
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                onTap: () {
+                  showOlder = true;
+                  load();
+                },
+              ),
+            ),
           SizedBox(height: 15),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),

@@ -112,10 +112,6 @@ class MoreActionsPageState extends State<MoreActionsPage>
           ),
         ],
         listWidgets: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
-            child: PremiumBanner(),
-          ),
           MorePages()
         ],
       );

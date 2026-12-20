@@ -25,7 +25,8 @@ import 'package:sa3_liquid/sa3_liquid.dart';
 import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
-bool premiumPopupEnabled = kIsWeb == false;
+// All Pro features are unlocked in this build: no paywall, no store.
+bool premiumPopupEnabled = false;
 bool tryStoreEnabled = kIsWeb == false && kDebugMode == false;
 StreamSubscription<List<PurchaseDetails>>? purchaseListener;
 Map<String, ProductDetails> storeProducts = {};
@@ -596,11 +597,8 @@ Future restorePurchases(BuildContext context) async {
   }
 }
 
-bool hidePremiumPopup() {
-  return premiumPopupEnabled == false ||
-      appStateSettings["purchaseID"] != null ||
-      appStateSettings["previewDemo"] == true;
-}
+// Pro is free for everyone in this build, so the paywall never shows.
+bool hidePremiumPopup() => true;
 
 Future<bool> premiumPopupPushRoute(BuildContext context) async {
   if (hidePremiumPopup()) return true;

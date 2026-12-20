@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:budget/pages/smsImportPage.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
@@ -569,6 +571,17 @@ class SettingsPageContent extends StatelessWidget {
             );
           },
         ),
+
+        Platform.isAndroid
+            ? SettingsContainerOpenPage(
+                openPage: SmsImportPage(),
+                title: "sms-import".tr(),
+                description: "sms-import-description".tr(),
+                icon: appStateSettings["outlinedIcons"]
+                    ? Icons.sms_outlined
+                    : Icons.sms_rounded,
+              )
+            : SizedBox.shrink(),
 
         appStateSettings["emailScanning"]
             ? SettingsContainerOpenPage(

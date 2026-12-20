@@ -925,5 +925,7 @@
   "sms-notify": "Notify me about new bank SMS",
   "sms-notify-description": "Tap the notification to categorise and add it",
   "credits": "Credits",
-  "based-on-cashew": "Based on Cashew by James Kokoska, open source under GPL-3.0"
+  "based-on-cashew": "Based on Cashew by James Kokoska, open source under GPL-3.0",
+  "sms-new-found": "{count} new bank transaction(s) to add",
+  "sms-tap-to-add": "tap to add"
 }

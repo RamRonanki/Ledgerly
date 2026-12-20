@@ -45,9 +45,65 @@ Future<void> initSmsLaunchHandling(BuildContext context) async {
   try {
     String? action =
         await _smsChannel.invokeMethod<String>('consumeLaunchAction');
-    if (action == "smsImport") pushRoute(context, SmsImportPage());
+    if (action == "smsImport") {
+      pushRoute(context, SmsImportPage());
+      return;
+    }
+    bool canRead = await _smsChannel.invokeMethod<bool>('canReadSms') ?? false;
+    bool hasAll = await _smsChannel.invokeMethod<bool>('hasPermission') ?? false;
+    // Reading was allowed before notifications existed: ask once for the
+    // "receive SMS" permission so new messages can notify
+    if (canRead && !hasAll && appStateSettings["smsAskedReceive"] != true) {
+      await updateSettings("smsAskedReceive", true, updateGlobalState: false);
+      await _smsChannel.invokeMethod<bool>('requestPermission');
+    }
+    await checkForNewBankSms();
   } catch (e) {
     print("SMS launch action: " + e.toString());
+  }
+}
+
+final Set<String> _smsAlreadyAnnounced = {};
+
+/// When the app opens or comes back, offers to add bank SMS from the last
+/// 3 days that haven't been added (or skipped) yet.
+Future<void> checkForNewBankSms() async {
+  if (!Platform.isAndroid) return;
+  try {
+    bool canRead = await _smsChannel.invokeMethod<bool>('canReadSms') ?? false;
+    if (!canRead) return;
+    Set<String> done = Set<String>.from(
+        (appStateSettings["importedSmsIds"] as List?)?.cast<String>() ?? []);
+    DateTime since = DateTime.now().subtract(Duration(days: 3));
+    List<SmsMessage> messages = await readBankSms(limit: 40);
+    List<ParsedSms> fresh = [
+      for (SmsMessage m in messages)
+        if (m.receivedAt.isAfter(since) &&
+            !done.contains(m.id) &&
+            !_smsAlreadyAnnounced.contains(m.id))
+          ...[parseBankSms(m)].whereType<ParsedSms>(),
+    ];
+    if (fresh.isEmpty) return;
+    _smsAlreadyAnnounced.addAll(fresh.map((p) => p.smsId));
+    ParsedSms first = fresh.first;
+    openSnackbar(SnackbarMessage(
+      title: "sms-new-found".tr(namedArgs: {"count": fresh.length.toString()}),
+      description: (first.income ? "+" : "−") +
+          "₹" +
+          first.amount.toStringAsFixed(first.amount % 1 == 0 ? 0 : 2) +
+          " · " +
+          first.merchant +
+          " · " +
+          "sms-tap-to-add".tr(),
+      icon: Icons.sms_rounded,
+      timeout: Duration(seconds: 8),
+      onTap: () {
+        BuildContext? c = navigatorKey.currentContext;
+        if (c != null) pushRoute(c, SmsImportPage());
+      },
+    ));
+  } catch (e) {
+    print("Check for new bank SMS: " + e.toString());
   }
 }
 

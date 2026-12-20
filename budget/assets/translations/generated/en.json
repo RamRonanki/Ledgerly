@@ -900,5 +900,7 @@
   "credit-card-bill-payment": "bill payment",
   "credit-card-bill-reminder-title": "{card} bill due",
   "credit-card-bill-reminder-today": "Pay {amount} today to avoid late fees",
-  "credit-card-bill-reminder-soon": "{amount} is due in {days} days"
+  "credit-card-bill-reminder-soon": "{amount} is due in {days} days",
+  "suggested-from-history": "Suggested from your history ({percent}%)",
+  "use-suggested-category": "Use {category}? ({percent}% sure, from your history)"
 }

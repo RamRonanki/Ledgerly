@@ -1,3 +1,4 @@
+import 'package:budget/struct/smartCategoriser.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -205,6 +206,46 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     return;
   }
 
+  // On-device category suggestion for the title typed on this page
+  SmartCategorySuggestion? inlineSuggestion;
+  TransactionCategory? inlineSuggestionCategory;
+  TransactionCategory? inlineSuggestionSubCategory;
+
+  Future<void> updateInlineSuggestion(String title) async {
+    if (selectedCategory != null || widget.transaction != null) {
+      if (inlineSuggestion != null) setState(() => inlineSuggestion = null);
+      return;
+    }
+    SmartCategorySuggestion? s =
+        await SmartCategoryService.instance.suggest(SmartCategoryInput(
+      title: title,
+      amount: selectedAmount?.abs(),
+      income: selectedIncome,
+      date: selectedDate,
+    ));
+    if (_titleInputController.text != title) return; // user kept typing
+    TransactionCategory? category;
+    TransactionCategory? sub;
+    if (s != null) {
+      category = await database.getCategoryInstance(s.categoryPk);
+      if (s.subCategoryPk != null)
+        sub = await database.getCategoryInstance(s.subCategoryPk!);
+    }
+    if (!mounted) return;
+    setState(() {
+      inlineSuggestion = s;
+      inlineSuggestionCategory = category;
+      inlineSuggestionSubCategory = sub;
+    });
+  }
+
+  void applyInlineSuggestion() {
+    if (inlineSuggestionCategory == null) return;
+    setSelectedCategory(inlineSuggestionCategory!);
+    setSelectedSubCategory(inlineSuggestionSubCategory);
+    setState(() => inlineSuggestion = null);
+  }
+
   void setSelectedTitleController(String title, {bool setInput = true}) {
     if (setInput) setTextInput(_titleInputController, title);
     selectedTitle = title;
@@ -366,6 +407,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   Future<bool> addTransaction() async {
+    SmartCategoryService.instance.invalidate();
     if (appStateSettings["canShowTransactionActionButtonTip"] == true &&
         selectedType != null) {
       await openBottomSheet(
@@ -749,6 +791,13 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               setSelectedTags: setSelectedTags,
               selectedCategory: selectedCategory,
               setSelectedCategory: setSelectedCategory,
+              setSelectedSubCategory: setSelectedSubCategory,
+              smartInput: (title) => SmartCategoryInput(
+                title: title,
+                amount: selectedAmount?.abs(),
+                income: selectedIncome,
+                date: selectedDate,
+              ),
               next: () {
                 afterSetTitle();
               },
@@ -1229,9 +1278,57 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             controller: _titleInputController,
             onChanged: (text) async {
               setSelectedTitle(text, setInput: false);
+              updateInlineSuggestion(text);
             },
             autoFocus: kIsWeb && getIsFullScreen(context),
           ),
+        ),
+        AnimatedSizeSwitcher(
+          child: inlineSuggestion == null ||
+                  inlineSuggestionCategory == null ||
+                  selectedCategory != null
+              ? SizedBox.shrink(key: ValueKey(0))
+              : Padding(
+                  key: ValueKey(inlineSuggestion!.label),
+                  padding: const EdgeInsets.only(left: 22, right: 22, top: 8),
+                  child: Tappable(
+                    borderRadius: 12,
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    onTap: applyInlineSuggestion,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      child: Row(
+                        children: [
+                          CategoryIcon(
+                            categoryPk: "-1",
+                            category: inlineSuggestionCategory,
+                            size: 25,
+                            margin: EdgeInsets.zero,
+                            onTap: applyInlineSuggestion,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: TextFont(
+                              text: "use-suggested-category".tr(namedArgs: {
+                                "category": inlineSuggestionCategory!.name +
+                                    (inlineSuggestionSubCategory == null
+                                        ? ""
+                                        : " › " +
+                                            inlineSuggestionSubCategory!.name),
+                                "percent": (inlineSuggestion!.confidence * 100)
+                                    .round()
+                                    .toString(),
+                              }),
+                              fontSize: 15,
+                              maxLines: 2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
         ),
         Container(height: 14),
         Padding(
@@ -2177,7 +2274,11 @@ class SelectTitle extends StatefulWidget {
     required this.setSelectedTags,
     required this.noteInputController,
     this.next,
+    this.setSelectedSubCategory,
+    this.smartInput,
   }) : super(key: key);
+  final Function(TransactionCategory?)? setSelectedSubCategory;
+  final SmartCategoryInput Function(String title)? smartInput;
   final Function(String) setSelectedTitle;
   final Function(String) setSelectedNote;
   final TransactionCategory? selectedCategory;
@@ -2197,16 +2298,27 @@ class _SelectTitleState extends State<SelectTitle> {
   bool foundFromCategory = false;
   TransactionCategory? selectedCategory;
   TransactionAssociatedTitle? selectedAssociatedTitle;
+  // Set when the category came from the on-device model, not a saved title
+  SmartCategorySuggestion? smartSuggestion;
+  TransactionCategory? smartSubCategory;
 
   @override
   void initState() {
     super.initState();
     selectedCategory = widget.selectedCategory;
     input = widget.selectedTitle;
+    SmartCategoryService.instance.prepare();
+  }
+
+  void applySmartSubCategory() {
+    if (smartSuggestion != null && widget.setSelectedSubCategory != null) {
+      widget.setSelectedSubCategory!(smartSubCategory);
+    }
   }
 
   void selectTitle() {
     widget.setSelectedCategory(selectedCategory!);
+    applySmartSubCategory();
     if (foundFromCategory == false)
       widget.setSelectedTitle(selectedAssociatedTitle?.title ?? "");
     else
@@ -2247,6 +2359,7 @@ class _SelectTitleState extends State<SelectTitle> {
 
                 if (selectedCategory != null) {
                   widget.setSelectedCategory(selectedCategory!);
+                  applySmartSubCategory();
                 }
                 Navigator.pop(context);
                 if (widget.next != null) {
@@ -2262,7 +2375,23 @@ class _SelectTitleState extends State<SelectTitle> {
                 String? categoryFk = result[1];
                 bool foundFromCategoryLocal = result[2];
 
-                if (selectedTitleLocal == null) {
+                SmartCategorySuggestion? smartLocal;
+                TransactionCategory? smartSubLocal;
+                if (selectedTitleLocal == null && widget.smartInput != null) {
+                  smartLocal = await SmartCategoryService.instance
+                      .suggest(widget.smartInput!(text));
+                  if (input != text) return; // user kept typing
+                  if (smartLocal != null) {
+                    categoryFk = smartLocal.categoryPk;
+                    foundFromCategoryLocal = true;
+                    if (smartLocal.subCategoryPk != null) {
+                      smartSubLocal = await database
+                          .getCategoryInstance(smartLocal.subCategoryPk!);
+                    }
+                  }
+                }
+
+                if (selectedTitleLocal == null && smartLocal == null) {
                   selectedTitleLocal = await getLikeAssociatedTitle(text);
                   categoryFk = selectedTitleLocal?.categoryFk;
                   foundFromCategoryLocal = false;
@@ -2279,12 +2408,16 @@ class _SelectTitleState extends State<SelectTitle> {
                     selectedCategory = foundCategory;
                     selectedAssociatedTitle = selectedTitleLocal;
                     foundFromCategory = foundFromCategoryLocal;
+                    smartSuggestion = smartLocal;
+                    smartSubCategory = smartSubLocal;
                   });
                 } else {
                   setState(() {
                     selectedCategory = null;
                     selectedAssociatedTitle = null;
                     foundFromCategory = foundFromCategoryLocal;
+                    smartSuggestion = null;
+                    smartSubCategory = null;
                   });
                   // Update the size of the bottom sheet
                   Future.delayed(Duration(milliseconds: 300), () {
@@ -2330,10 +2463,24 @@ class _SelectTitleState extends State<SelectTitle> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               TextFont(
-                                text: selectedCategory?.name ?? "",
+                                text: (selectedCategory?.name ?? "") +
+                                    (smartSubCategory == null
+                                        ? ""
+                                        : " › " + smartSubCategory!.name),
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                               ),
+                              if (smartSuggestion != null)
+                                TextFont(
+                                  text: "suggested-from-history".tr(namedArgs: {
+                                    "percent": (smartSuggestion!.confidence *
+                                            100)
+                                        .round()
+                                        .toString()
+                                  }),
+                                  fontSize: 14,
+                                  textColor: getColor(context, "textLight"),
+                                ),
                               !foundFromCategory
                                   ? TextFont(
                                       text: selectedAssociatedTitle!.title,

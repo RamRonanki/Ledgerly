@@ -1,3 +1,4 @@
+import 'package:budget/pages/smsImportPage.dart' show checkForNewBankSms;
 import 'dart:convert';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/iconObjects.dart';
@@ -237,6 +238,7 @@ class App extends StatelessWidget {
           onAppResume: () async {
             // print("Resumed");
             await setHighRefreshRate();
+            checkForNewBankSms();
           },
           child: InitializeBiometrics(
             child: WatchForDayChange(

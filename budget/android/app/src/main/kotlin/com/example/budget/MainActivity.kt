@@ -34,6 +34,9 @@ class MainActivity : FlutterFragmentActivity() {
                         openSmsImportOnLaunch = false
                     }
                     "hasPermission" -> result.success(hasSmsPermission())
+                    "canReadSms" -> result.success(
+                        checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+                    )
                     "requestPermission" -> {
                         if (hasSmsPermission()) {
                             result.success(true)

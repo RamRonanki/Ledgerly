@@ -93,6 +93,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "smsSenderFilter": "HDFC",
     // Notify when a bank transaction SMS arrives
     "smsNotify": true,
+    "smsAskedReceive": false,
     // Raw SMS payee (e.g. "*5544@axl") -> your name for it
     "smsPayeeNames": {},
     // Payee titles you mark as transfers (self, card bills)

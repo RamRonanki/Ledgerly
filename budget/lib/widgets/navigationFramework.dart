@@ -1,3 +1,4 @@
+import 'package:budget/pages/smsImportPage.dart';
 import 'package:animations/animations.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
@@ -192,6 +193,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
       await initializeDefaultDatabase();
       runNotificationPayLoads(context);
       runQuickActionsPayLoads(context);
+      initSmsLaunchHandling(context);
 
       if (entireAppLoaded == false) {
         await runAllCloudFunctions(context);

@@ -1,6 +1,7 @@
 package com.budget.tracker_app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -10,12 +11,28 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var pendingPermission: MethodChannel.Result? = null
     private val smsPermissionRequest = 4242
+    private var smsChannel: MethodChannel? = null
+    private var openSmsImportOnLaunch = false
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(BankSmsReceiver.EXTRA_OPEN_SMS_IMPORT, false)) {
+            smsChannel?.invokeMethod("openSmsImport", null)
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cashew/sms")
+        openSmsImportOnLaunch =
+            intent?.getBooleanExtra(BankSmsReceiver.EXTRA_OPEN_SMS_IMPORT, false) == true
+        smsChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cashew/sms")
+        smsChannel!!
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "consumeLaunchAction" -> {
+                        result.success(if (openSmsImportOnLaunch) "smsImport" else null)
+                        openSmsImportOnLaunch = false
+                    }
                     "hasPermission" -> result.success(hasSmsPermission())
                     "requestPermission" -> {
                         if (hasSmsPermission()) {
@@ -23,7 +40,10 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             pendingPermission?.success(false)
                             pendingPermission = result
-                            requestPermissions(arrayOf(Manifest.permission.READ_SMS), smsPermissionRequest)
+                            requestPermissions(
+                                arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS),
+                                smsPermissionRequest,
+                            )
                         }
                     }
                     "readInbox" -> {
@@ -46,7 +66,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun hasSmsPermission() =
-        checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+        checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

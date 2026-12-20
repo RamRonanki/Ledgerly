@@ -582,6 +582,19 @@ class SettingsPageContent extends StatelessWidget {
                     : Icons.sms_rounded,
               )
             : SizedBox.shrink(),
+        Platform.isAndroid
+            ? SettingsContainerSwitch(
+                title: "sms-notify".tr(),
+                description: "sms-notify-description".tr(),
+                onSwitched: (value) {
+                  updateSettings("smsNotify", value, updateGlobalState: false);
+                },
+                initialValue: appStateSettings["smsNotify"] != false,
+                icon: appStateSettings["outlinedIcons"]
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_active_rounded,
+              )
+            : SizedBox.shrink(),
 
         appStateSettings["emailScanning"]
             ? SettingsContainerOpenPage(

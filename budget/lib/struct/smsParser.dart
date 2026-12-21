@@ -73,7 +73,7 @@ final RegExp _cardLast4 = RegExp(
     r'card\s*(?:no\.?\s*)?(?:ending(?:\s*with)?|x+|\*+)?\s*[x*]*(\d{4})\b',
     caseSensitive: false);
 final RegExp _acctLast4 = RegExp(
-    r'(?:a/c|acct|account)\s*(?:no\.?\s*)?[x*]*(\d{4})\b|hdfc bank\s+[x*]+(\d{4})\b',
+    r'(?:a/c|acct|account)\s*(?:no\.?\s*)?(?:ending\s*(?:with\s*)?)?[x*]*(\d{4})\b|hdfc bank\s+[x*]+(\d{4})\b',
     caseSensitive: false);
 
 final RegExp _creditWord = RegExp(
@@ -145,6 +145,16 @@ String _cleanMerchant(String raw) {
   return s;
 }
 
+/// Times, dates and bare numbers are never merchants ("at 10:30:00").
+bool _looksLikeNoise(String s) =>
+    RegExp(r'^[\d\s:/.,-]+$').hasMatch(s) ||
+    RegExp(r'^\d{1,2}[:.]\d{2}').hasMatch(s);
+
+/// "VPA ******5636@ybl (Teja kirana general store)": the name in brackets.
+final RegExp _vpaWithName = RegExp(
+    r'vpa\s+\S+@\S+\s*\((?!upi\b|ref)([^)\d]*[a-z][^)\d]*)\)',
+    caseSensitive: false);
+
 bool _looksLikeOurAccount(String s) => RegExp(
         r'^(hdfc bank|your|a/c|acct|account|card|credit card)\b',
         caseSensitive: false)
@@ -192,10 +202,14 @@ ParsedSms? parseBankSms(SmsMessage sms) {
           ? [_debitMerchant[1], ..._debitMerchant]
           : _debitMerchant;
   String? merchant;
-  for (RegExp r in patterns) {
+  RegExpMatch? named = _vpaWithName.firstMatch(head);
+  if (named != null) merchant = _cleanMerchant(named.group(1)!);
+  for (RegExp r in merchant == null ? patterns : <RegExp>[]) {
     for (RegExpMatch match in r.allMatches(head)) {
       String candidate = _cleanMerchant(match.group(1) ?? "");
-      if (candidate.length < 2 || _looksLikeOurAccount(candidate)) continue;
+      if (candidate.length < 2 ||
+          _looksLikeOurAccount(candidate) ||
+          _looksLikeNoise(candidate)) continue;
       merchant = candidate;
       break;
     }

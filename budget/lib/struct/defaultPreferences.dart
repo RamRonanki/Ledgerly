@@ -91,6 +91,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // SMS ids already added or skipped
     "importedSmsIds": [],
     "smsSenderFilter": "HDFC",
+    "emailSenderFilter": "hdfcbank",
     // Notify when a bank transaction SMS arrives
     "smsNotify": true,
     "smsAskedReceive": false,

@@ -1,3 +1,4 @@
+import 'package:budget/pages/bankEmailPage.dart';
 import 'package:budget/pages/splitFriendsPage.dart';
 import 'package:budget/pages/smartTrainingPage.dart';
 import 'dart:io';
@@ -548,6 +549,14 @@ class SettingsPageContent extends StatelessWidget {
                     : Icons.sms_rounded,
               )
             : SizedBox.shrink(),
+        SettingsContainerOpenPage(
+          openPage: BankEmailPage(),
+          title: "bank-emails".tr(),
+          description: "bank-emails-description".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.mail_outline_rounded
+              : Icons.mail_rounded,
+        ),
         SettingsContainerOpenPage(
           openPage: SmartTrainingPage(),
           title: "train-categories".tr(),

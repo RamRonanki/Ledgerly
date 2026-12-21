@@ -91,4 +91,40 @@ void main() {
     expect(p("Payment of Rs.12,000.00 for HDFC Bank Credit Card XX9724 is due on 25-12-26. Minimum amount due Rs.600"), isNull);
     expect(p("Rs.499.00 will be debited from your HDFC Bank A/c XX5641 on 22-12-26 towards NETFLIX e-mandate"), isNull);
   });
+
+  group("HDFC alert emails", () {
+    SmsMessage mail(String body) => SmsMessage(
+        id: "mail:1",
+        sender: "alerts@hdfcbank.bank.in",
+        body: body,
+        receivedAt: DateTime(2026, 12, 20, 19, 5));
+
+    test("UPI debit from the account, name in brackets", () {
+      ParsedSms? p = parseBankSms(mail(
+          "Rs.54.00 is debited from your account ending 5641 towards VPA ******5636@ybl (Teja kirana general store) on 20-12-26. UPI transaction reference no.: 132448583419."));
+      expect(p, isNotNull);
+      expect(p!.amount, 54);
+      expect(p.income, false);
+      expect(p.isCard, false);
+      expect(p.last4, "5641");
+      expect(p.merchant, "Teja kirana general store");
+    });
+
+    test("UPI credit to the account", () {
+      ParsedSms? p = parseBankSms(mail(
+          "Rs. 500.00 is successfully credited to your account **5641 by VPA ravi@okaxis RAVI KUMAR on 20-12-26. Your UPI transaction reference number is 1234."));
+      expect(p!.income, true);
+      expect(p.last4, "5641");
+      expect(p.merchant.toLowerCase(), contains("ravi"));
+    });
+
+    test("credit card spend, merchant not a time", () {
+      ParsedSms? p = parseBankSms(mail(
+          "Rs.1,234.00 has been debited from your HDFC Bank Credit Card ending 9724 towards AMAZON PAY INDIA on 20 Dec, 2026 at 10:30:00."));
+      expect(p!.amount, 1234);
+      expect(p.isCard, true);
+      expect(p.last4, "9724");
+      expect(p.merchant, "AMAZON PAY INDIA");
+    });
+  });
 }

@@ -132,7 +132,7 @@ class App extends StatelessWidget {
       actions: keyboardIntents,
       themeAnimationDuration: Duration(milliseconds: 300),
       key: ValueKey(1),
-      title: 'Cashew',
+      title: 'Ledgerly',
       navigatorKey: navigatorKey,
       theme: ThemeData(
         pageTransitionsTheme: PageTransitionsTheme(builders: {

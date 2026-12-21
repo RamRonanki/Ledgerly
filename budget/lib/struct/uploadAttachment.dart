@@ -160,7 +160,7 @@ Future<String?> uploadFileToDrive({
   final authenticateClient = GoogleAuthClient(authHeaders);
   final driveApi = drive.DriveApi(authenticateClient);
 
-  String folderName = "Cashew";
+  String folderName = "Ledgerly";
   drive.FileList list = await driveApi.files.list(
       q: "mimeType='application/vnd.google-apps.folder' and name='$folderName'");
   String? folderId;

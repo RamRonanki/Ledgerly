@@ -247,10 +247,7 @@ class AccountsPageState extends State<AccountsPage> {
                                   vertical: 20, horizontal: 7),
                               child: Tappable(
                                 borderRadius: 15,
-                                onTap: () {
-                                  openUrl(
-                                      "https://cashewapp.web.app/policy.html");
-                                },
+                                onTap: () {},
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 10),

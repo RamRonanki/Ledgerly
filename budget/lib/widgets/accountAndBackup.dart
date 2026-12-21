@@ -910,27 +910,7 @@ class _BackupManagementState extends State<BackupManagement> {
               : "overwrite-warning".tr(),
       child: Column(
         children: [
-          widget.isClientSync && kIsWeb == false
-              ? Row(
-                  children: [
-                    Expanded(
-                      child: AboutInfoBox(
-                        title: "web-app".tr(),
-                        link: "https://budget-track.web.app/",
-                        color: appStateSettings["materialYou"]
-                            ? Theme.of(context).colorScheme.secondaryContainer
-                            : getColor(context, "lightDarkAccentHeavyLight"),
-                        padding: EdgeInsets.only(
-                          left: 5,
-                          right: 5,
-                          bottom: 10,
-                          top: 5,
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : SizedBox.shrink(),
+          // Cashew's hosted web app link removed: it isn't Ledgerly's
           widget.isManaging && widget.isClientSync == false
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 0),

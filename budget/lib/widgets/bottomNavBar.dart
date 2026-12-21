@@ -307,19 +307,6 @@ class SelectNavBarShortcutPopup extends StatelessWidget {
         ),
         NavBarShortcutSelection(
           shortcutAppSettingKey: shortcutAppSettingKey,
-          navBarIconDataKey: "goals",
-          onSettings: () {
-            openBottomSheet(
-              context,
-              PopupFramework(
-                hasPadding: false,
-                child: ObjectiveSettings(),
-              ),
-            );
-          },
-        ),
-        NavBarShortcutSelection(
-          shortcutAppSettingKey: shortcutAppSettingKey,
           navBarIconDataKey: "allSpending",
         ),
         NavBarShortcutSelection(

@@ -667,13 +667,6 @@ class AddMoreThingsPopup extends StatelessWidget {
           iconScale: navBarIconsData["budgets"]!.iconScale,
         ),
         AddThing(
-          iconData: navBarIconsData["goals"]!.iconData,
-          title: "goal".tr(),
-          openPage: AddObjectivePage(
-            routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-          ),
-        ),
-        AddThing(
           iconData: navBarIconsData["categoriesDetails"]!.iconData,
           title: "category".tr(),
           openPage: AddCategoryPage(

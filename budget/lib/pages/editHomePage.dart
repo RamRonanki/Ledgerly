@@ -142,6 +142,7 @@ class _EditHomePageState extends State<EditHomePage> {
                 ? Icons.savings_outlined
                 : Icons.savings_rounded,
             name: "goals".tr(),
+            enabled: false, // goals are hidden in Ledgerly
             isEnabled: isHomeScreenSectionEnabled(context, "showObjectives"),
             onSwitched: (value) {
               switchHomeScreenSection(context, "showObjectives", value);

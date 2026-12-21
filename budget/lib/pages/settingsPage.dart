@@ -1,3 +1,4 @@
+import 'package:budget/pages/splitFriendsPage.dart';
 import 'package:budget/pages/smartTrainingPage.dart';
 import 'dart:io';
 import 'package:budget/pages/smsImportPage.dart';
@@ -154,38 +155,12 @@ class MorePages extends StatelessWidget {
                     ),
                   ],
                 ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 5, horizontal: 4),
-                  child: SettingsContainer(
-                    onTap: () {
-                      openUrl("https://github.com/jameskokoska/Cashew");
-                    },
-                    title: "open-source".tr(),
-                    icon: MoreIcons.github,
-                    isOutlined: true,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 5, horizontal: 4),
-                  child: SettingsContainer(
-                    onTap: () {
-                      openBottomSheet(context, RatingPopup(), fullSnap: true);
-                    },
-                    title: "feedback".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.rate_review_outlined
-                        : Icons.rate_review_rounded,
-                    isOutlined: true,
-                  ),
-                ),
-              ),
-            ],
+          SettingsContainerOpenPage(
+            openPage: SplitFriendsPage(),
+            title: "split-friends".tr(),
+            description: "split-friends-description".tr(),
+            icon: Icons.call_split_rounded,
+            isOutlined: true,
           ),
           hasSideNavigation
               ? SizedBox.shrink()
@@ -252,16 +227,6 @@ class MorePages extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
-          hasSideNavigation
-              ? SizedBox.shrink()
-              : SettingsContainerOpenPage(
-                  openPage: ObjectivesListPage(
-                    backButton: true,
-                  ),
-                  title: navBarIconsData["goals"]!.labelLong.tr(),
-                  icon: navBarIconsData["goals"]!.iconData,
-                  isOutlined: true,
                 ),
           hasSideNavigation
               ? SizedBox.shrink()
@@ -678,8 +643,6 @@ class MoreOptionsPagePreferences extends StatelessWidget {
         ),
         SettingsHeader(title: "budgets".tr()),
         BudgetSettings(),
-        SettingsHeader(title: "goals".tr()),
-        ObjectiveSettings(),
         SettingsHeader(title: "titles".tr()),
         AskForTitlesToggle(),
         AutoTitlesToggle(),

@@ -292,7 +292,7 @@ class ExportCSV extends StatelessWidget {
       csvData.addAll(output.map((map) => map.values.toList()));
       String csv = Csv().encode(csvData);
 
-      String fileName = "cashew-" +
+      String fileName = "ledgerly-" +
           DateTime.now()
               .toString()
               .replaceAll(".", "-")

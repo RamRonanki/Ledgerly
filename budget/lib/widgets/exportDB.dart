@@ -125,7 +125,7 @@ Future saveDBFileToDevice(
 
 Future exportDB() async {
   await openLoadingPopupTryCatch(() async {
-    String fileName = "cashew-" +
+    String fileName = "ledgerly-" +
         DateTime.now()
             .toString()
             .replaceAll(".", "-")

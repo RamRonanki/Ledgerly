@@ -755,7 +755,7 @@ Future saveSampleCSV() async {
       "",
     ]);
     String csv = Csv().encode(csvData);
-    return saveCSV(csv, "Cashew-csv-template.csv");
+    return saveCSV(csv, "Ledgerly-csv-template.csv");
   });
   return;
 }

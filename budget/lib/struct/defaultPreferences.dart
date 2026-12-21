@@ -23,7 +23,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "theme": "system",
     "selectedWalletPk": "0",
     "selectedSubscriptionType": 0,
-    "accentColor": toHexString(Color(0xFF1B447A)),
+    "accentColor": toHexString(Color(0xFF0F7A6E)),
     "accentSystemColor": await systemColorByDefault(),
     // FullScreen is added if the section has its own preference when full screen (double column)
     "showWalletSwitcher": true,

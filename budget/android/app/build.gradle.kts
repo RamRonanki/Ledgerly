@@ -29,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.budget.tracker_app"
+        applicationId = "com.ramronanki.ledgerly"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

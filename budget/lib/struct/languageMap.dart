@@ -1,4 +1,4 @@
-String globalAppName = "Cashew";
+String globalAppName = "Ledgerly";
 
 Set<String> supportedLanguagesSet = {
   "en",

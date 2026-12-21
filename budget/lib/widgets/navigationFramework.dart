@@ -183,10 +183,11 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
 
       await initializeNotificationsPlatform();
 
-      bool isChangelogShown = showChangelog(context);
+      // Cashew's changelog and rating popups don't apply to Ledgerly
+      bool isChangelogShown = false;
       bool isRatingPopupShown = false;
       if (isChangelogShown == false) {
-        isRatingPopupShown = openRatingPopupCheck(context);
+        isRatingPopupShown = false;
       }
 
       await setDailyNotifications(context);

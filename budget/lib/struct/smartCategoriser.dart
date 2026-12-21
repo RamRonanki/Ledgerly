@@ -5,7 +5,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:drift/drift.dart';
 
-/// On-device category suggestions, learned from your own Cashew history.
+/// On-device category suggestions, learned from your own history.
 ///
 /// Ported from the expense tracker app. Three strategies, best first:
 ///  1. Title memory: "last time 'Swiggy' was Dining".

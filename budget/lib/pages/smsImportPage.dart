@@ -1,3 +1,4 @@
+import 'package:budget/struct/bankEmail.dart';
 import 'dart:io';
 
 import 'package:budget/colors.dart';
@@ -67,15 +68,29 @@ final Set<String> _smsAlreadyAnnounced = {};
 
 /// When the app opens or comes back, offers to add bank SMS from the last
 /// 3 days that haven't been added (or skipped) yet.
+DateTime? _lastEmailCheck;
+
 Future<void> checkForNewBankSms() async {
   if (!Platform.isAndroid) return;
   try {
     bool canRead = await _smsChannel.invokeMethod<bool>('canReadSms') ?? false;
-    if (!canRead) return;
+    BankEmailAccount? mail = await loadBankEmailAccount();
+    if (!canRead && mail == null) return;
     Set<String> done = Set<String>.from(
         (appStateSettings["importedSmsIds"] as List?)?.cast<String>() ?? []);
     DateTime since = DateTime.now().subtract(Duration(days: 3));
-    List<SmsMessage> messages = await readBankSms(limit: 40);
+    List<SmsMessage> messages = canRead ? await readBankSms(limit: 40) : [];
+    // Email needs the network: check at most every 10 minutes
+    if (mail != null &&
+        (_lastEmailCheck == null ||
+            DateTime.now().difference(_lastEmailCheck!) > Duration(minutes: 10))) {
+      _lastEmailCheck = DateTime.now();
+      try {
+        messages.addAll(await fetchBankEmails(days: 3, limit: 40, account: mail));
+      } catch (e) {
+        print("Check bank emails: " + e.toString());
+      }
+    }
     List<ParsedSms> fresh = [
       for (SmsMessage m in messages)
         if (m.receivedAt.isAfter(since) &&
@@ -301,14 +316,28 @@ class _SmsImportPageState extends State<SmsImportPage> {
     try {
       bool granted =
           await _smsChannel.invokeMethod<bool>('requestPermission') ?? false;
-      if (!granted) {
+      BankEmailAccount? mail = await loadBankEmailAccount();
+      if (!granted && mail == null) {
         setState(() {
           loading = false;
           error = "sms-permission-needed".tr();
         });
         return;
       }
-      List<SmsMessage> messages = await readBankSms();
+      List<SmsMessage> messages = granted ? await readBankSms() : [];
+      if (mail != null) {
+        try {
+          messages.addAll(await fetchBankEmails(
+              days: showOlder ? 30 : 3, account: mail));
+        } catch (e) {
+          openSnackbar(SnackbarMessage(
+            title: "email-fetch-failed".tr(),
+            description: e.toString(),
+            icon: Icons.mail_outline_rounded,
+          ));
+        }
+        messages.sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
+      }
       Set<String> done = Set<String>.from(
           (appStateSettings["importedSmsIds"] as List?)?.cast<String>() ?? []);
       List<_Row> newRows = [];

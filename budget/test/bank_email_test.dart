@@ -30,4 +30,42 @@ Explore exclusive offers on your statement""";
     expect(p.merchant, "Teja kirana general store");
     expect(p.accountKey, "acct:5641");
   });
+
+  ParsedSms? fromEmail(String email) => parseBankSms(SmsMessage(
+      id: "mail:y",
+      sender: "alerts@hdfcbank.bank.in",
+      body: focusOnTransaction(email),
+      receivedAt: DateTime(2026, 12, 20, 21, 0)));
+
+  test("RuPay credit card UPI email", () {
+    ParsedSms? p = fromEmail("""Dear Customer,
+
+Greetings from HDFC Bank!
+
+We're sharing this alert to help you quickly check a recent UPI transaction made using your RuPay Credit Card.
+
+Transaction Details:
+Rs.20.00 has been debited from your RuPay Credit Card (ending 6795)
+Paid to ******5323@ybl
+Date: 20-12-26
+UPI Transaction Reference Number: 426996908955""");
+    expect(p, isNotNull);
+    expect(p!.amount, 20);
+    expect(p.income, false);
+    expect(p.accountKey, "card:6795");
+    expect(p.merchant, "5323@ybl");
+  });
+
+  test("account UPI email with payee name", () {
+    ParsedSms? p = fromEmail("""Dear Customer,
+
+Greetings from HDFC Bank!
+
+Rs.1000.00 is debited from your account ending 5641 towards VPA **********25-2@okicici (GOLLAPALLI HARI PRIYA) on 20-12-26.
+
+UPI transaction reference no.: 819361957416.""");
+    expect(p!.amount, 1000);
+    expect(p.accountKey, "acct:5641");
+    expect(p.merchant, "GOLLAPALLI HARI PRIYA");
+  });
 }

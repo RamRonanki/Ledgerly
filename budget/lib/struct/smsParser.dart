@@ -67,10 +67,10 @@ final RegExp _notATransaction = RegExp(
 );
 
 final RegExp _cardWords = RegExp(
-    r'credit card|card\s*(?:no\.?\s*)?(?:ending|x+|\*+|xx)?\s*(?:with\s*)?[x*]*\d{4}|cardmember',
+    r'credit card|card\s*\(?\s*(?:no\.?\s*)?(?:ending|x+|\*+|xx)?\s*(?:with\s*)?[x*]*\d{4}|cardmember',
     caseSensitive: false);
 final RegExp _cardLast4 = RegExp(
-    r'card\s*(?:no\.?\s*)?(?:ending(?:\s*with)?|x+|\*+)?\s*[x*]*(\d{4})\b',
+    r'card\s*\(?\s*(?:no\.?\s*)?(?:ending(?:\s*with)?|x+|\*+)?\s*[x*]*(\d{4})\b',
     caseSensitive: false);
 final RegExp _acctLast4 = RegExp(
     r'(?:a/c|acct|account)\s*(?:no\.?\s*)?(?:ending\s*(?:with\s*)?)?[x*]*(\d{4})\b|hdfc bank\s+[x*]+(\d{4})\b',
@@ -84,7 +84,7 @@ final RegExp _debitWord = RegExp(
     caseSensitive: false);
 
 final List<RegExp> _debitMerchant = [
-  RegExp(r'\bto\s+(?:vpa\s+)?(.+?)(?=\s*\n|\s+on\s|\s+ref|\s*\(|\s+upi\b|\.\s|$)',
+  RegExp(r'\bto\s+(?:vpa\s+)?(.+?)(?=\s*\n|\s+on\s|\s+ref|\s*\(|\s+upi\b|\s+date\b|\.\s|$)',
       caseSensitive: false),
   RegExp(r'\bat\s+(.+?)(?=\s*\n|\s+on\s|\s+by\s|\s+via\s|\.\s|\s+avl|$)',
       caseSensitive: false),
@@ -140,6 +140,7 @@ DateTime? parseSmsBodyDate(String text) {
 String _cleanMerchant(String raw) {
   String s = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
   s = s.replaceAll(RegExp(r'^(vpa|upi)\s+', caseSensitive: false), '');
+  s = s.replaceAll(RegExp(r'^[*]+'), '');
   s = s.replaceAll(RegExp(r'[\s.,:;-]+$'), '');
   if (s.length > 40) s = s.substring(0, 40).trim();
   return s;

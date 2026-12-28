@@ -15,14 +15,12 @@ import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/widgets/radioItems.dart';
-import 'package:budget/widgets/ratingPopup.dart';
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:in_app_review/in_app_review.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:budget/struct/randomConstants.dart';
 import 'package:budget/widgets/tappable.dart';
@@ -164,21 +162,6 @@ class DebugPage extends StatelessWidget {
                 : Icons.mark_email_unread_rounded,
           ),
         ),
-        DangerousDebugFlag(
-          child: SettingsContainerSwitch(
-            onSwitched: (value) async {
-              updateSettings("sharedBudgets", value,
-                  updateGlobalState: true, pagesNeedingRefresh: [0, 1, 2, 3]);
-            },
-            title: "Enable Shared Budgets",
-            description:
-                "In testing, share budgets and transactions with other users.",
-            initialValue: appStateSettings["sharedBudgets"],
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.share_outlined
-                : Icons.share_rounded,
-          ),
-        ),
         SettingsContainerSwitch(
           enableBorderRadius: true,
           onSwitched: (value) {
@@ -213,20 +196,6 @@ class DebugPage extends StatelessWidget {
           icon: appStateSettings["outlinedIcons"]
               ? Icons.apple_outlined
               : Icons.apple_rounded,
-        ),
-        FutureBuilder<bool>(
-          future: inAppReview.isAvailable(),
-          builder: (context, snapshot) {
-            return SettingsContainer(
-              icon: Icons.store,
-              title: "Test store review integration",
-              description: "Available: " + snapshot.data.toString(),
-              onTap: () async {
-                if (await inAppReview.isAvailable())
-                  inAppReview.requestReview();
-              },
-            );
-          },
         ),
         SettingsContainerSwitch(
           title: "Native iOS Navigation",

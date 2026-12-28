@@ -30,7 +30,6 @@ import 'package:budget/colors.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -43,12 +42,6 @@ bool allowDangerousDebugFlags = kDebugMode;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    // Settings come from android/app/google-services.json, which isn't in git
-    await Firebase.initializeApp();
-  } catch (e) {
-    print("Firebase isn't set up in this build: " + e.toString());
-  }
   await EasyLocalization.ensureInitialized();
   sharedPreferences = await SharedPreferences.getInstance();
   database = await constructDb('db');

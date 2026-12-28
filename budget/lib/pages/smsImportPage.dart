@@ -11,6 +11,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/smartCategoriser.dart';
 import 'package:budget/struct/smsParser.dart';
+import 'package:budget/struct/subscriptionMatch.dart';
 import 'package:budget/struct/titleSuggester.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/categoryIcon.dart';
@@ -99,6 +100,10 @@ Future<void> checkForNewBankSms() async {
             !_smsAlreadyAnnounced.contains(m.id))
           ...[parseBankSms(m)].whereType<ParsedSms>(),
     ];
+    // Subscriptions add themselves: nothing to offer
+    Map<String, Transaction> subscriptions =
+        await findSubscriptionPayments(fresh);
+    fresh.removeWhere((p) => subscriptions.containsKey(p.smsId));
     if (fresh.isEmpty) return;
     _smsAlreadyAnnounced.addAll(fresh.map((p) => p.smsId));
     ParsedSms first = fresh.first;
@@ -512,6 +517,21 @@ class _SmsImportPageState extends State<SmsImportPage> {
         });
         r.include = false;
       }
+    }
+
+    // Subscriptions and repeating payments, which are added by themselves
+    List<_Row> open = rows.where((r) => r.duplicateOf == null).toList();
+    Map<String, Transaction> subscriptions =
+        await findSubscriptionPayments([for (_Row r in open) r.sms]);
+    for (_Row r in open) {
+      Transaction? t = subscriptions[r.sms.smsId];
+      if (t == null) continue;
+      r.duplicateOf = (t.paid ? "sms-subscription-added" : "sms-subscription-due")
+          .tr(namedArgs: {
+        "title": t.name.trim().isEmpty ? "subscription".tr() : t.name,
+        "date": DateFormat.MMMd(context.locale.toString()).format(t.dateCreated),
+      });
+      r.include = false;
     }
 
     // 3. Card bills: the bank debit is a transfer to the card, and the

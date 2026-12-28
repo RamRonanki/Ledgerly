@@ -156,6 +156,25 @@ class MorePages extends StatelessWidget {
                     ),
                   ],
                 ),
+          if (Platform.isAndroid)
+            SettingsContainerOpenPage(
+              openPage: SmsImportPage(),
+              title: "sms-import".tr(),
+              description: "sms-import-description".tr(),
+              icon: appStateSettings["outlinedIcons"]
+                  ? Icons.sms_outlined
+                  : Icons.sms_rounded,
+              isOutlined: true,
+            ),
+          SettingsContainerOpenPage(
+            openPage: BankEmailPage(),
+            title: "bank-emails".tr(),
+            description: "bank-emails-description".tr(),
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.mail_outline_rounded
+                : Icons.mail_rounded,
+            isOutlined: true,
+          ),
           SettingsContainerOpenPage(
             openPage: SplitFriendsPage(),
             title: "split-friends".tr(),
@@ -539,24 +558,6 @@ class SettingsPageContent extends StatelessWidget {
           },
         ),
 
-        Platform.isAndroid
-            ? SettingsContainerOpenPage(
-                openPage: SmsImportPage(),
-                title: "sms-import".tr(),
-                description: "sms-import-description".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.sms_outlined
-                    : Icons.sms_rounded,
-              )
-            : SizedBox.shrink(),
-        SettingsContainerOpenPage(
-          openPage: BankEmailPage(),
-          title: "bank-emails".tr(),
-          description: "bank-emails-description".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.mail_outline_rounded
-              : Icons.mail_rounded,
-        ),
         SettingsContainerOpenPage(
           openPage: SmartTrainingPage(),
           title: "train-categories".tr(),

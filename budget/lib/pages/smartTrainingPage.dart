@@ -3,6 +3,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/pages/smsImportPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/struct/rupeeAccounts.dart';
 import 'package:budget/struct/smartCategoriser.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/categoryIcon.dart';
@@ -168,7 +169,7 @@ class _SmartTrainingPageState extends State<SmartTrainingPage> {
         title: "sms-choose-wallet".tr(),
         child: Column(
           children: [
-            for (TransactionWallet w in wallets.values)
+            for (TransactionWallet w in wallets.values.where(holdsRupees))
               _Line(
                 icon: w.isCreditCard == true
                     ? Icons.credit_card_rounded

@@ -36,6 +36,16 @@ android {
         multiDexEnabled = true
     }
 
+    // A build for 64-bit ARM only must not carry other devices' library
+    // files, or Android installs it there and it crashes on opening.
+    if (project.findProperty("target-platform") == "android-arm64") {
+        packaging {
+            jniLibs {
+                excludes += setOf("lib/x86_64/**", "lib/x86/**", "lib/armeabi-v7a/**")
+            }
+        }
+    }
+
     lint {
         disable += setOf("InvalidPackage", "Instantiatable")
         checkReleaseBuilds = false

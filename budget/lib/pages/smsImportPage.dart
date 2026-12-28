@@ -10,6 +10,7 @@ import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/smartCategoriser.dart';
+import 'package:budget/struct/rupeeAccounts.dart';
 import 'package:budget/struct/smsParser.dart';
 import 'package:budget/struct/subscriptionMatch.dart';
 import 'package:budget/struct/titleSuggester.dart';
@@ -221,14 +222,27 @@ TransactionCategory? currentSub,
 return (main, sub);
 }
 
+String smsWalletName({required bool isCard, String? last4}) =>
+    (isCard ? "Card" : "Bank") + (last4 == null ? "" : " ••$last4");
+
+/// On a new install set to another region, turns the empty starter account
+/// into a rupee account so bank messages can use it.
+Future<void> useRupeesForStarterAccount() async {
+  TransactionWallet? starter = starterAccountToSwitch(
+    await database.getAllWallets(),
+    hasTransactions: (await (database.select(database.transactions)..limit(1))
+            .get())
+        .isNotEmpty,
+    hasBudgets: (await database.getAllBudgets()).isNotEmpty,
+  );
+  if (starter == null) return;
+  await database.createOrUpdateWallet(starter.copyWith(currency: Value("inr")));
+}
+
 Future<String> createWalletForSms(
   {required bool isCard, String? last4}) async {
   List<TransactionWallet> wallets = await database.getAllWallets();
-  TransactionWallet base = wallets.firstWhere(
-      (w) => w.walletPk == appStateSettings["selectedWalletPk"],
-      orElse: () => wallets.first);
-  String name =
-      (isCard ? "Card ••" : "Bank ••") + (last4 ?? "");
+  String name = smsWalletName(isCard: isCard, last4: last4);
   int rowId = await database.createOrUpdateWallet(
     insert: true,
     TransactionWallet(
@@ -239,8 +253,8 @@ Future<String> createWalletForSms(
       dateCreated: DateTime.now(),
       dateTimeModified: null,
       order: wallets.length,
-      currency: base.currency,
-      decimals: base.decimals,
+      currency: "inr",
+      decimals: 2,
       homePageWidgetDisplay: defaultWalletHomePageWidgetDisplay,
       isCreditCard: isCard,
       billingDay: isCard ? 1 : null,
@@ -394,7 +408,9 @@ class _SmsImportPageState extends State<SmsImportPage> {
 
   /// Maps a bank account to your only bank wallet when that's unambiguous.
   Future<void> guessAccounts() async {
-    List<TransactionWallet> wallets = await database.getAllWallets();
+    if (rows.isNotEmpty) await useRupeesForStarterAccount();
+    List<TransactionWallet> wallets =
+        (await database.getAllWallets()).where(holdsRupees).toList();
     bool looksLikeCard(TransactionWallet w) =>
         w.isCreditCard == true || w.name.toLowerCase().contains("card");
     List<TransactionWallet> banks =
@@ -714,7 +730,8 @@ class _SmsImportPageState extends State<SmsImportPage> {
 
   Future<void> chooseWallet(String accountKey, ParsedSms sample,
       {_Row? onlyRow}) async {
-    List<TransactionWallet> wallets = await database.getAllWallets();
+    List<TransactionWallet> wallets =
+        (await database.getAllWallets()).where(holdsRupees).toList();
     String ending = sample.last4 ?? "????";
     Future<void> pick(String walletPk) async {
       if (onlyRow != null) {
@@ -748,12 +765,13 @@ class _SmsImportPageState extends State<SmsImportPage> {
                   Navigator.pop(context);
                 },
               ),
-            if (sample.last4 != null)
+            if (sample.last4 != null || wallets.isEmpty)
             _PickerRow(
               selected: false,
               icon: Icons.add_rounded,
               label: "sms-create-wallet".tr(namedArgs: {
-                "name": (sample.isCard ? "Card ••" : "Bank ••") + ending
+                "name":
+                    smsWalletName(isCard: sample.isCard, last4: sample.last4)
               }),
               onTap: () async {
                 String pk = await createWalletFor(sample);

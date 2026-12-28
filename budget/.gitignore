@@ -55,3 +55,7 @@ keystore.jks
 
 /.firebase
 .firebase/
+
+# Google / Firebase keys: download your own from the Firebase console
+google-services*.json
+GoogleService-Info.plist

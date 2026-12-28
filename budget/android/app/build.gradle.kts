@@ -5,7 +5,14 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
+}
+
+// Google sign-in and Drive backup need android/app/google-services.json from
+// your own Firebase project. It's never committed; without it the app still
+// builds, just without Google sign-in.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 // Release signing keys live in android/key.properties (never committed).

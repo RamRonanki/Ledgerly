@@ -8,9 +8,9 @@ plugins {
     id("com.google.gms.google-services") apply false
 }
 
-// Google sign-in and Drive backup need android/app/google-services.json from
-// your own Firebase project. It's never committed; without it the app still
-// builds, just without Google sign-in.
+// Only shared budgets (off by default) use Firebase. They need
+// android/app/google-services.json from your own project; it's never
+// committed, and everything else works without it.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }

@@ -3,12 +3,14 @@ import 'dart:math';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/struct/titleSuggester.dart';
 import 'package:drift/drift.dart';
 
 /// On-device category suggestions, learned from your own history.
 ///
 /// Ported from the expense tracker app. Three strategies, best first:
-///  1. Title memory: "last time 'Swiggy' was Dining".
+///  1. Title memory: "last time 'Swiggy' was Dining", counting earlier
+///     payments of a similar amount and time of day the most.
 ///  2. A Naive Bayes model over title words, amount range, time of day,
 ///     weekday/weekend, start/middle/end of month and income/expense.
 ///  3. Starter keyword rules, matched against your category names, so it
@@ -23,9 +25,13 @@ class SmartCategoryInput {
     required this.amount,
     required this.income,
     required this.date,
+    this.payee,
   });
 
   final String title;
+
+  /// Who the bank says was paid, when it came from a bank message.
+  final String? payee;
 
   /// Absolute amount in the account's currency, if known.
   final double? amount;
@@ -84,31 +90,100 @@ String _encode(String categoryPk, String? subCategoryPk) =>
   return (label.substring(0, i), label.substring(i + 1));
 }
 
+/// Sums votes for "category|sub" labels into the best main category, then
+/// the best subcategory inside it. Subcategories that disagree no longer
+/// split the main category's votes; the subcategory is left out when none
+/// has at least half of them.
+({String categoryPk, String? subCategoryPk, double share}) _bestOf(
+    Map<String, double> votes) {
+  Map<String, double> mains = {};
+  double total = 0;
+  votes.forEach((label, v) {
+    String main = _decode(label).$1;
+    mains[main] = (mains[main] ?? 0) + v;
+    total += v;
+  });
+  MapEntry<String, double> main =
+      mains.entries.reduce((a, b) => a.value >= b.value ? a : b);
+  MapEntry<String, double> best = votes.entries
+      .where((e) => _decode(e.key).$1 == main.key)
+      .reduce((a, b) => a.value >= b.value ? a : b);
+  return (
+    categoryPk: main.key,
+    subCategoryPk:
+        best.value / main.value >= 0.5 ? _decode(best.key).$2 : null,
+    share: main.value / total,
+  );
+}
+
 class TitleMemory {
-  /// title key -> label -> times chosen
-  final Map<String, Map<String, int>> _counts = {};
+  /// title or payee key -> earlier payments and what you filed them under
+  final Map<String, List<(SmartCategoryInput, String)>> _byTitle = {};
+  final Map<String, List<(SmartCategoryInput, String)>> _byPayee = {};
+
+  String? _payeeOf(SmartCategoryInput i) =>
+      i.payee == null || isGenericPayee(i.payee!) ? null : payeeKey(i.payee!);
 
   void learn(SmartCategoryInput input, String label) {
     String key = titleKey(input.title);
-    if (key.isEmpty) return;
-    Map<String, int> byLabel = _counts.putIfAbsent(key, () => {});
-    byLabel[label] = (byLabel[label] ?? 0) + 1;
+    if (key.isNotEmpty && !isGenericPayee(input.title)) {
+      _byTitle.putIfAbsent(key, () => []).add((input, label));
+    }
+    String? payee = _payeeOf(input);
+    if (payee != null) {
+      _byPayee.putIfAbsent(payee, () => []).add((input, label));
+    }
+  }
+
+  /// 1 for a look-alike payment, down to 0.2 for one that only shares the
+  /// name.
+  static double _weight(SmartCategoryInput a, SmartCategoryInput b) {
+    if (a.income != b.income) return 0.1;
+    double amount = 0.5;
+    if ((a.amount ?? 0) > 0 && (b.amount ?? 0) > 0) {
+      double r = log(a.amount! / b.amount!) / 0.6;
+      amount = exp(-0.5 * r * r);
+    }
+    double time = 0.5;
+    if (hasTime(a.date) && hasTime(b.date)) {
+      double h = hoursApart(a.date, b.date) / 3;
+      time = exp(-0.5 * h * h);
+    }
+    return 0.2 + 0.5 * amount + 0.3 * time;
   }
 
   SmartCategorySuggestion? suggest(SmartCategoryInput input) {
-    Map<String, int>? byLabel = _counts[titleKey(input.title)];
-    if (byLabel == null || byLabel.isEmpty) return null;
-    int total = byLabel.values.fold(0, (a, b) => a + b);
-    MapEntry<String, int> best =
-        byLabel.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    Map<String, double> votes = {};
+    double seen = 0;
+    void vote(List<(SmartCategoryInput, String)>? examples, double trust,
+        [Set<SmartCategoryInput>? skip]) {
+      for (var (example, label) in examples ??
+          const <(SmartCategoryInput, String)>[]) {
+        if (skip?.contains(example) == true) continue;
+        double w = _weight(example, input) * trust;
+        votes[label] = (votes[label] ?? 0) + w;
+        seen += w;
+      }
+    }
+
+    List<(SmartCategoryInput, String)>? sameTitle =
+        _byTitle[titleKey(input.title)];
+    vote(sameTitle, 1);
+    String? payee = _payeeOf(input);
+    if (payee != null) {
+      vote(_byPayee[payee], 0.6, {
+        for (var (example, _) in sameTitle ?? const <(SmartCategoryInput, String)>[])
+          example,
+      });
+    }
+    if (votes.isEmpty) return null;
+    var best = _bestOf(votes);
     // One sighting is a good hint; several agreeing ones are near certain.
-    double agreement = best.value / total;
-    double certainty = 1 - 1 / (best.value + 1);
-    var (category, sub) = _decode(best.key);
+    double certainty = 1 - 1 / (seen * best.share + 1);
     return SmartCategorySuggestion(
-      categoryPk: category,
-      subCategoryPk: sub,
-      confidence: agreement * (0.5 + 0.5 * certainty),
+      categoryPk: best.categoryPk,
+      subCategoryPk: best.subCategoryPk,
+      confidence: best.share * (0.5 + 0.5 * certainty),
       source: SmartSuggestionSource.titleMemory,
     );
   }
@@ -128,10 +203,11 @@ class NaiveBayesModel {
   int get examplesSeen => _docsPerLabel.values.fold(0, (a, b) => a + b);
 
   static List<String> features(SmartCategoryInput input) {
-    Iterable<String> words = normaliseTitle(input.title)
-        .split(' ')
-        .where((w) => w.length >= 2)
-        .map((w) => 'w:$w');
+    Set<String> words = {
+      ...normaliseTitle(input.title).split(' '),
+      if (input.payee != null && !isGenericPayee(input.payee!))
+        ...normaliseTitle(input.payee!).split(' '),
+    }.where((w) => w.length >= 2).map((w) => 'w:$w').toSet();
     List<String> out = [...words];
     double? amount = input.amount?.abs();
     if (amount != null) {
@@ -202,14 +278,11 @@ class NaiveBayesModel {
     double maxLog = logScores.values.reduce(max);
     Map<String, double> exps =
         logScores.map((k, v) => MapEntry(k, exp(v - maxLog)));
-    double sum = exps.values.fold(0.0, (a, b) => a + b);
-    MapEntry<String, double> best =
-        exps.entries.reduce((a, b) => a.value >= b.value ? a : b);
-    var (category, sub) = _decode(best.key);
+    var best = _bestOf(exps);
     return SmartCategorySuggestion(
-      categoryPk: category,
-      subCategoryPk: sub,
-      confidence: best.value / sum,
+      categoryPk: best.categoryPk,
+      subCategoryPk: best.subCategoryPk,
+      confidence: best.share,
       source: SmartSuggestionSource.learnedModel,
     );
   }
@@ -346,7 +419,8 @@ class SmartCategoriser {
 
   SmartCategorySuggestion? suggest(SmartCategoryInput input) {
     if (input.title.trim().length < 2) return null;
-    SmartCategorySuggestion? rule = ruleFor(input.title);
+    SmartCategorySuggestion? rule = ruleFor(input.title) ??
+        (input.payee == null ? null : ruleFor(input.payee!));
     if (rule != null &&
         categories.any((c) => c.categoryPk == rule.categoryPk)) {
       return rule;
@@ -367,8 +441,11 @@ class SmartCategoriser {
           source: remembered.source,
         );
       } else {
-        result =
-            learned.confidence > remembered.confidence ? learned : remembered;
+        // The model is overconfident; what you did with this very payee or
+        // title counts for more.
+        result = learned.confidence * 0.75 > remembered.confidence
+            ? learned
+            : remembered;
       }
     } else {
       SmartCategorySuggestion? rule = rules.suggest(input, categories);
@@ -411,6 +488,7 @@ class SmartCategoryService {
   static const int historyLimit = 3000;
 
   SmartCategoriser? _categoriser;
+  List<TitleExample> _titleExamples = [];
   DateTime? _builtAt;
   Future<SmartCategoriser>? _building;
 
@@ -439,22 +517,65 @@ class SmartCategoryService {
           ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)])
           ..limit(historyLimit))
         .get();
+    Map<String, String> payees = savedPayees;
+    List<TitleExample> titles = [];
     for (Transaction t in history) {
       if (t.name.trim().isEmpty) continue;
+      String? payee = payees[payeeLogKey(t.dateCreated, t.amount)];
+      if (payee != null) {
+        titles.add(TitleExample(
+          payee: payee,
+          title: t.name,
+          amount: t.amount.abs(),
+          income: t.income,
+          date: t.dateCreated,
+        ));
+      }
       c.learn(
         SmartCategoryInput(
           title: t.name,
           amount: t.amount.abs(),
           income: t.income,
           date: t.dateCreated,
+          payee: payee,
         ),
         t.categoryFk,
         t.subCategoryFk,
       );
     }
+    _titleExamples = titles;
     _categoriser = c;
     _builtAt = DateTime.now();
     return c;
+  }
+
+  /// Which bank payee each imported transaction came from. Titles and
+  /// categories are read from the transactions themselves, so later edits
+  /// are learned too.
+  static String payeeLogKey(DateTime date, double signedAmount) =>
+      "${date.millisecondsSinceEpoch ~/ 1000}|${signedAmount.toStringAsFixed(2)}";
+
+  static Map<String, String> get savedPayees => Map<String, String>.from(
+      (appStateSettings["smsPayeeLog"] as Map?)?.cast<String, String>() ?? {});
+
+  static Future<void> rememberPayees(Map<String, String> added) async {
+    Map<String, String> log = savedPayees;
+    int before = log.length;
+    log.addAll(added);
+    if (log.length == before) return;
+    // Oldest first out
+    List<String> keys = log.keys.toList()
+      ..sort((a, b) =>
+          int.parse(b.split("|")[0]).compareTo(int.parse(a.split("|")[0])));
+    await updateSettings("smsPayeeLog", {for (String k in keys.take(1500)) k: log[k]!},
+        updateGlobalState: false);
+    instance.invalidate();
+  }
+
+  /// Earlier bank payments with the titles you gave them.
+  Future<List<TitleExample>> titleExamples() async {
+    await _get();
+    return _titleExamples;
   }
 
   /// Teaches the loaded model right away, before anything is saved, so

@@ -44,6 +44,7 @@ class _SmartTrainingPageState extends State<SmartTrainingPage> {
   Map<String, String> get rules => settingMap("smartCategoryRules");
   Map<String, String> get accountMap => settingMap("smsAccountMap");
   Map<String, String> get payeeNames => settingMap("smsPayeeNames");
+  Map<String, String> get alwaysNames => settingMap("smsPayeeAlways");
   List<String> get transferPayees => settingList("smsTransferPayees");
 
   @override
@@ -276,7 +277,7 @@ class _SmartTrainingPageState extends State<SmartTrainingPage> {
   Widget build(BuildContext context) {
     Map<String, String> r = rules;
     Map<String, String> accounts = Map.of(accountMap)..remove("acct:????");
-    Map<String, String> names = payeeNames;
+    Map<String, String> names = {...payeeNames, ...alwaysNames};
     List<String> transfers = transferPayees;
     return PageFramework(
       title: "train-categories".tr(),
@@ -471,8 +472,8 @@ class _SmartTrainingPageState extends State<SmartTrainingPage> {
               icon: Icons.person_rounded,
               text: "${e.key}  →  ${e.value}",
               onDelete: () async {
-                Map<String, String> m = payeeNames..remove(e.key);
-                await save("smsPayeeNames", m);
+                await save("smsPayeeNames", payeeNames..remove(e.key));
+                await save("smsPayeeAlways", alwaysNames..remove(e.key));
               },
             ),
         ],

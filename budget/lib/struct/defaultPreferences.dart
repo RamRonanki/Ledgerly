@@ -97,8 +97,13 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "smsAskedReceive": false,
     // Your categorisation rules: keyword -> "categoryPk" or "categoryPk|subPk"
     "smartCategoryRules": {},
-    // Raw SMS payee (e.g. "*3333@axl") -> your name for it
+    // Raw SMS payee (e.g. "*3333@axl") -> name saved by versions up to 1.4.2,
+    // now only used when the bank's payee name can't be read
     "smsPayeeNames": {},
+    // Raw SMS payee -> the name you chose for every payment to it
+    "smsPayeeAlways": {},
+    // "seconds|amount" of an imported transaction -> its raw SMS payee
+    "smsPayeeLog": {},
     // Payee titles you mark as transfers (self, card bills)
     "smsTransferPayees": [],
     "autoBackups": true,

@@ -127,4 +127,15 @@ void main() {
       expect(p.merchant, "AMAZON PAY INDIA");
     });
   });
+
+  test('"At NA" is not a payee', () {
+    ParsedSms? p = parseBankSms(SmsMessage(
+      id: "na",
+      sender: "JD-HDFCBK-S",
+      body: "Txn Rs.140.00\nOn HDFC Bank Card 3003\nAt NA \nby UPI 123456789012\nOn 25-12\nNot You?\nCall 18002586161",
+      receivedAt: DateTime(2026, 12, 25, 21, 0),
+    ));
+    expect(p?.merchant, "Card purchase");
+    expect(p?.amount, 140);
+  });
 }

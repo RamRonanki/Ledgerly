@@ -11,6 +11,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/smartCategoriser.dart';
 import 'package:budget/struct/smsParser.dart';
+import 'package:budget/struct/titleSuggester.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -122,7 +123,6 @@ Future<void> checkForNewBankSms() async {
   }
 }
 
-String payeeKey(String raw) => raw.trim().toLowerCase();
 
 Future<List<SmsMessage>> readBankSms({int limit = smsReadLimit}) async {
   if (!Platform.isAndroid) return [];
@@ -276,7 +276,11 @@ class _Row {
         amount: sms.amount,
         income: sms.income,
         date: sms.date,
+        payee: sms.merchant,
       );
+
+  /// You typed this title, so nothing may replace it
+  bool titledByYou = false;
 }
 
 class SmsImportPage extends StatefulWidget {
@@ -344,10 +348,13 @@ class _SmsImportPageState extends State<SmsImportPage> {
       int skipped = 0;
       int ignored = 0;
       int older = 0;
+      Map<String, String> payees = {};
       DateTime since = DateTime.now().subtract(recentWindow);
       for (SmsMessage m in messages) {
         if (done.contains(m.id)) {
           skipped++;
+          ParsedSms? old = parseBankSms(m);
+          if (old != null) payees[payeeLogKeyFor(old)] = old.merchant;
           continue;
         }
         ParsedSms? parsed = parseBankSms(m);
@@ -362,6 +369,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
         if (newRows.length >= smsImportLimit) break;
         newRows.add(_Row(parsed)..title = parsed.merchant);
       }
+      await SmartCategoryService.rememberPayees(payees);
       await SmartCategoryService.instance.prepare();
       rows = newRows;
       alreadyImported = skipped;
@@ -410,6 +418,44 @@ class _SmsImportPageState extends State<SmsImportPage> {
 
   Map<String, String> get payeeNames => Map<String, String>.from(
       (appStateSettings["smsPayeeNames"] as Map?)?.cast<String, String>() ?? {});
+  Map<String, String> get alwaysNames => Map<String, String>.from(
+      (appStateSettings["smsPayeeAlways"] as Map?)?.cast<String, String>() ??
+          {});
+
+  String payeeLogKeyFor(ParsedSms p) =>
+      SmartCategoryService.payeeLogKey(p.date, p.income ? p.amount : -p.amount);
+
+  /// Titles from look-alike earlier payments: same payee, similar amount
+  /// and time of day. Everything else keeps the bank's payee name.
+  Future<void> suggestTitles() async {
+    TitleSuggester titles = TitleSuggester(
+      examples: [
+        ...await SmartCategoryService.instance.titleExamples(),
+        for (_Row r in rows)
+          if (r.titledByYou)
+            TitleExample(
+              payee: r.sms.merchant,
+              title: r.title,
+              amount: r.sms.amount,
+              income: r.sms.income,
+              date: r.sms.date,
+            ),
+      ],
+      alwaysNames: alwaysNames,
+      oldNames: payeeNames,
+    );
+    for (_Row r in rows) {
+      if (r.titledByYou) continue;
+      r.title = titles.suggest(
+            payee: r.sms.merchant,
+            amount: r.sms.amount,
+            income: r.sms.income,
+            date: r.sms.date,
+          ) ??
+          r.sms.merchant;
+    }
+  }
+
   List<String> get transferPayees =>
       (appStateSettings["smsTransferPayees"] as List?)?.cast<String>() ?? [];
 
@@ -423,10 +469,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
   Future<void> analyse() async {
     Map<String, String> names = payeeNames;
     List<String> transfers = transferPayees;
-    for (_Row r in rows) {
-      String? nickname = names[payeeKey(r.sms.merchant)];
-      if (nickname != null) r.title = nickname;
-    }
+    await suggestTitles();
 
     // 1. Duplicates inside this batch: same account, amount and direction
     //    within 3 hours (e.g. a debit SMS and a UPI SMS for one payment).
@@ -439,9 +482,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
             (a.sms.amount - b.sms.amount).abs() > 0.009 ||
             !closeInTime(a.sms.date, b.sms.date, Duration(hours: 3))) continue;
         // Keep the one with a real payee name
-        bool aGeneric = RegExp(r'^(bank debit|money received)$',
-                caseSensitive: false)
-            .hasMatch(a.sms.merchant);
+        bool aGeneric = isGenericPayee(a.sms.merchant);
         _Row dup = aGeneric ? a : b;
         _Row keep = aGeneric ? b : a;
         dup.duplicateOf = keep.title + ", " + timeLabel(keep.sms.date);
@@ -508,7 +549,11 @@ class _SmsImportPageState extends State<SmsImportPage> {
 
     // 4. Payees you've marked as transfers before (yourself, card bills)
     for (_Row r in rows) {
-      if (!r.transfer && transfers.contains(titleKey(r.title))) {
+      String? oldName = names[payeeKey(r.sms.merchant)];
+      if (!r.transfer &&
+          (transfers.contains(titleKey(r.title)) ||
+              transfers.contains(titleKey(r.sms.merchant)) ||
+              (oldName != null && transfers.contains(titleKey(oldName))))) {
         r.transfer = true;
         r.transferNote = "sms-transfer-remembered".tr();
       }
@@ -548,7 +593,12 @@ class _SmsImportPageState extends State<SmsImportPage> {
     List<String> transfers = [...transferPayees];
     String key = titleKey(r.title);
     if (r.transfer && !transfers.contains(key)) transfers.add(key);
-    if (!r.transfer) transfers.remove(key);
+    if (!r.transfer) {
+      String? oldName = payeeNames[payeeKey(r.sms.merchant)];
+      transfers.remove(key);
+      transfers.remove(titleKey(r.sms.merchant));
+      if (oldName != null) transfers.remove(titleKey(oldName));
+    }
     await updateSettings("smsTransferPayees", transfers,
         updateGlobalState: false);
     setState(() {});
@@ -591,6 +641,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
 
   Future<void> editTitle(_Row r) async {
     String value = r.title;
+    bool everyPayment = false;
     await openBottomSheet(
       context,
       PopupFramework(
@@ -607,26 +658,36 @@ class _SmsImportPageState extends State<SmsImportPage> {
             ),
             SizedBox(height: 15),
             Button(
-              label: "set-title".tr(),
+              label: "sms-title-this".tr(),
               onTap: () => Navigator.pop(context),
             ),
+            if (!isGenericPayee(r.sms.merchant)) ...[
+              SizedBox(height: 10),
+              Button(
+                label: "sms-title-every"
+                    .tr(namedArgs: {"payee": r.sms.merchant}),
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                onTap: () {
+                  everyPayment = true;
+                  Navigator.pop(context);
+                },
+              ),
+            ],
           ],
         ),
       ),
     );
-    if (value.trim().isEmpty || value == r.title) return;
-    // Rename every row from the same payee, and remember the name for
-    // future imports (e.g. "*3333@axl" is Asha)
-    String raw = payeeKey(r.sms.merchant);
-    String old = r.title;
-    for (_Row other in rows) {
-      if (payeeKey(other.sms.merchant) == raw || other.title == old) {
-        other.title = value.trim();
-      }
+    value = value.trim();
+    if (value.isEmpty || (value == r.title && !everyPayment)) return;
+    r.title = value;
+    r.titledByYou = true;
+    if (everyPayment) {
+      Map<String, String> names = alwaysNames;
+      names[payeeKey(r.sms.merchant)] = value;
+      await updateSettings("smsPayeeAlways", names, updateGlobalState: false);
     }
-    Map<String, String> names = payeeNames;
-    names[raw] = value.trim();
-    await updateSettings("smsPayeeNames", names, updateGlobalState: false);
+    await suggestTitles();
     await suggestAll();
     if (mounted) setState(() {});
   }
@@ -702,6 +763,10 @@ class _SmsImportPageState extends State<SmsImportPage> {
 
   Future<void> addTransactions() async {
     List<_Row> toAdd = ready;
+    await SmartCategoryService.rememberPayees({
+      for (_Row r in toAdd)
+        if (!r.transfer) payeeLogKeyFor(r.sms): r.sms.merchant,
+    });
     for (_Row r in toAdd) {
       if (r.transfer) {
         double signed = r.sms.income ? r.sms.amount : -r.sms.amount;

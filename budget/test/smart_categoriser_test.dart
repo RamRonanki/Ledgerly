@@ -84,4 +84,43 @@ void main() {
     expect(s?.source, SmartSuggestionSource.yourRule);
     expect(c.suggest(input("Amazon Prime renewal"))?.subCategoryPk, "amazon");
   });
+
+  test("same place, different amount and time: different subcategory", () {
+    c.categories.addAll([
+      category("tea", "Tea", mainPk: "dining"),
+      category("lunch", "Lunch", mainPk: "dining"),
+    ]);
+    SmartCategoryInput at(double amount, int hour) => SmartCategoryInput(
+          title: "Sri Sai",
+          payee: "SRI SAI",
+          amount: amount,
+          income: false,
+          date: DateTime(2026, 12, 16, hour),
+        );
+    for (int i = 0; i < 3; i++) {
+      c.learn(at(20, 8), "dining", "tea");
+      c.learn(at(160, 13), "dining", "lunch");
+    }
+    expect(c.suggest(at(22, 8))?.subCategoryPk, "tea");
+    expect(c.suggest(at(150, 13))?.subCategoryPk, "lunch");
+  });
+
+  test("the bank's payee still helps after you change the title", () {
+    c.learn(
+        SmartCategoryInput(
+            title: "Vegetables",
+            payee: "RAMESH K",
+            amount: 100,
+            income: false,
+            date: DateTime(2026, 12, 16, 18)),
+        "groceries",
+        null);
+    SmartCategorySuggestion? s = c.suggest(SmartCategoryInput(
+        title: "RAMESH K",
+        payee: "RAMESH K",
+        amount: 110,
+        income: false,
+        date: DateTime(2026, 12, 18, 18)));
+    expect(s?.categoryPk, "groceries");
+  });
 }

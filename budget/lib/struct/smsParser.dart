@@ -149,6 +149,7 @@ String _cleanMerchant(String raw) {
 /// Times, dates and bare numbers are never merchants ("at 10:30:00").
 bool _looksLikeNoise(String s) =>
     RegExp(r'^[\d\s:/.,-]+$').hasMatch(s) ||
+    s.toLowerCase() == "na" || // HDFC's "At NA": payee not given
     RegExp(r'^\d{1,2}[:.]\d{2}').hasMatch(s);
 
 /// "VPA ******2222@ybl (Sample general store)": the name in brackets.
@@ -220,7 +221,11 @@ ParsedSms? parseBankSms(SmsMessage sms) {
     if (isCard && income) {
       merchant = "Card payment";
     } else {
-      merchant = income ? "Money received" : "Bank debit";
+      merchant = income
+          ? "Money received"
+          : isCard
+              ? "Card purchase"
+              : "Bank debit";
     }
   }
 

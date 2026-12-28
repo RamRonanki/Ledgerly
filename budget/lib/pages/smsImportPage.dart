@@ -228,7 +228,7 @@ Future<String> createWalletForSms(
       (w) => w.walletPk == appStateSettings["selectedWalletPk"],
       orElse: () => wallets.first);
   String name =
-      (isCard ? "HDFC Card ••" : "HDFC ••") + (last4 ?? "");
+      (isCard ? "Card ••" : "Bank ••") + (last4 ?? "");
   int rowId = await database.createOrUpdateWallet(
     insert: true,
     TransactionWallet(
@@ -753,7 +753,7 @@ class _SmsImportPageState extends State<SmsImportPage> {
               selected: false,
               icon: Icons.add_rounded,
               label: "sms-create-wallet".tr(namedArgs: {
-                "name": (sample.isCard ? "HDFC Card ••" : "HDFC ••") + ending
+                "name": (sample.isCard ? "Card ••" : "Bank ••") + ending
               }),
               onTap: () async {
                 String pk = await createWalletFor(sample);

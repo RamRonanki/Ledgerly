@@ -183,7 +183,7 @@ class _SmartTrainingPageState extends State<SmartTrainingPage> {
               _Line(
                 icon: Icons.add_rounded,
                 text: "sms-create-wallet".tr(namedArgs: {
-                  "name": (isCard ? "HDFC Card ••" : "HDFC ••") + last4
+                  "name": (isCard ? "Card ••" : "Bank ••") + last4
                 }),
                 onTap: () async {
                   picked = await createWalletForSms(isCard: isCard, last4: last4);

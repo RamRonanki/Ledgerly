@@ -33,6 +33,8 @@ jobs:
           xcodebuild -version
           flutter --version
           flutter pub get
+          python3 tool/ios_without_firebase.py
+          flutter pub get --offline
       - name: Build unsigned app and package it as an IPA
         if: matrix.target == 'device'
         run: |

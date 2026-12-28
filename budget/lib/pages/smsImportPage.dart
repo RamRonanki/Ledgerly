@@ -37,6 +37,7 @@ const int smsImportLimit = 60;
 /// Opens the import page when the app is launched from a bank SMS
 /// notification. Call once the navigator is ready.
 Future<void> initSmsLaunchHandling(BuildContext context) async {
+  if (Platform.isIOS) return checkForNewBankSms(); // bank emails only
   if (!Platform.isAndroid) return;
   _smsChannel.setMethodCallHandler((call) async {
     if (call.method == "openSmsImport") {
@@ -71,9 +72,11 @@ final Set<String> _smsAlreadyAnnounced = {};
 DateTime? _lastEmailCheck;
 
 Future<void> checkForNewBankSms() async {
-  if (!Platform.isAndroid) return;
+  if (!Platform.isAndroid && !Platform.isIOS) return;
   try {
-    bool canRead = await _smsChannel.invokeMethod<bool>('canReadSms') ?? false;
+    // iPhones never let apps read SMS: only bank emails there
+    bool canRead = Platform.isAndroid &&
+        (await _smsChannel.invokeMethod<bool>('canReadSms') ?? false);
     BankEmailAccount? mail = await loadBankEmailAccount();
     if (!canRead && mail == null) return;
     Set<String> done = Set<String>.from(
@@ -314,13 +317,15 @@ class _SmsImportPageState extends State<SmsImportPage> {
       error = null;
     });
     try {
-      bool granted =
-          await _smsChannel.invokeMethod<bool>('requestPermission') ?? false;
+      bool granted = Platform.isAndroid &&
+          (await _smsChannel.invokeMethod<bool>('requestPermission') ?? false);
       BankEmailAccount? mail = await loadBankEmailAccount();
       if (!granted && mail == null) {
         setState(() {
           loading = false;
-          error = "sms-permission-needed".tr();
+          error = Platform.isAndroid
+              ? "sms-permission-needed".tr()
+              : "email-needed-ios".tr();
         });
         return;
       }

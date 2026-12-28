@@ -128,9 +128,14 @@ Future<bool> signInGoogle(
               ]
             : [])
       ];
+      // Without a client ID the iOS sign-in library crashes the app
+      if (getPlatform() == PlatformOS.isIOS &&
+          DefaultFirebaseOptions.iosGoogleClientId == null) {
+        throw ("Google sign-in is not set up for iOS");
+      }
       googleSignIn = getPlatform() == PlatformOS.isIOS
           ? signIn.GoogleSignIn(
-              clientId: DefaultFirebaseOptions.currentPlatform.iosClientId,
+              clientId: DefaultFirebaseOptions.iosGoogleClientId,
               scopes: scopes)
           : signIn.GoogleSignIn.standard(scopes: scopes);
       // googleSignIn?.currentUser?.clearAuthCache();

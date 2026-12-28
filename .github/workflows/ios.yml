@@ -1,0 +1,62 @@
+# Test build for iPhone on a GitHub-hosted Mac. macOS minutes count heavily
+# against the Actions allowance, so this only runs by hand or on ios-build.
+name: iOS build
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-build]
+    paths: ['budget/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [device, simulator]
+    name: ${{ matrix.target }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: budget
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter 3.50.3
+        run: |
+          git clone -q --depth 1 -b 3.50.3 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: |
+          xcodebuild -version
+          flutter --version
+          flutter pub get
+      - name: Build unsigned app and package it as an IPA
+        if: matrix.target == 'device'
+        run: |
+          flutter build ios --release --no-codesign
+          mkdir -p out/Payload
+          cp -R build/ios/iphoneos/Runner.app out/Payload/
+          (cd out && zip -qry Ledgerly-unsigned.ipa Payload && rm -rf Payload)
+      - name: Build for the simulator, open it and take a screenshot
+        if: matrix.target == 'simulator'
+        run: |
+          flutter build ios --simulator --debug
+          mkdir -p out
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$UDID" com.ramronanki.ledgerly
+          sleep 40
+          xcrun simctl io "$UDID" screenshot out/launch.png
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "Runner"' | grep -iE "flutter|exception|fatal" | tail -100 > out/log.txt || true
+          xcrun simctl spawn "$UDID" launchctl list | grep com.ramronanki.ledgerly
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ledgerly-ios-${{ matrix.target }}
+          path: budget/out
+          retention-days: 14

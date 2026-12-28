@@ -137,6 +137,19 @@ rounded.resize((200, 200), Image.LANCZOS).save(os.path.join(ROOT, "assets/icon/i
 for name, size in [("Icon.png", 1000), ("Icon-512.png", 512), ("Icon-192.png", 192)]:
     rounded.resize((size, size), Image.LANCZOS).save(os.path.join(ROOT, "web/icons", name), optimize=True)
 rounded.resize((16, 16), Image.LANCZOS).save(os.path.join(ROOT, "web/favicon.png"))
+# iOS icons: opaque squares (iOS rounds them itself), at the sizes Xcode lists
+import glob
+c = int(S * 0.16)
+square = full.crop((c, c, S - c, S - c)).convert("RGB")
+for p in glob.glob(os.path.join(ROOT, "ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png")):
+    size = Image.open(p).size
+    square.resize(size, Image.LANCZOS).save(p, optimize=True)
+for p in glob.glob(os.path.join(ROOT, "ios/Runner/Assets.xcassets/LaunchImage.imageset/*.png")):
+    size = Image.open(p).size
+    side = min(size)
+    canvas = Image.new("RGBA", size, (0, 0, 0, 0))
+    canvas.paste(rounded.resize((side, side), Image.LANCZOS), ((size[0] - side) // 2, (size[1] - side) // 2))
+    canvas.save(p, optimize=True)
 # Preview for the person
 prev = Image.new("RGBA", (1200, 420), (245, 245, 245, 255))
 prev.alpha_composite(legacy(360), (30, 30))

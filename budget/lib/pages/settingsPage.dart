@@ -539,11 +539,15 @@ class SettingsPageContent extends StatelessWidget {
           },
         ),
 
-        Platform.isAndroid
+        Platform.isAndroid || Platform.isIOS
             ? SettingsContainerOpenPage(
                 openPage: SmsImportPage(),
-                title: "sms-import".tr(),
-                description: "sms-import-description".tr(),
+                title: Platform.isAndroid
+                    ? "sms-import".tr()
+                    : "email-import-ios".tr(),
+                description: Platform.isAndroid
+                    ? "sms-import-description".tr()
+                    : "bank-emails-description".tr(),
                 icon: appStateSettings["outlinedIcons"]
                     ? Icons.sms_outlined
                     : Icons.sms_rounded,

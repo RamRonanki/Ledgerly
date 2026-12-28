@@ -1021,5 +1021,7 @@
   "email-senders": "Bank email senders",
   "email-senders-description": "Part of the sender's address, separated by commas, e.g. hdfcbank, icicibank.",
   "bank-emails-privacy": "Your app password is kept in Android's encrypted storage on this phone only. It isn't included in backups and nothing is sent anywhere except your mail server.",
-  "email-fetch-failed": "Couldn't check bank emails"
+  "email-fetch-failed": "Couldn't check bank emails",
+  "email-import-ios": "Import from bank emails",
+  "email-needed-ios": "iPhone apps can't read SMS. Connect your mailbox in Settings › Bank emails to import transactions."
 }

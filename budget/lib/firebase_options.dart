@@ -5,6 +5,10 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 class DefaultFirebaseOptions {
+  /// iPhone OAuth client from the Ledgerly Google project. Null until an iOS
+  /// app is registered there; Google sign-in stays unavailable on iPhone.
+  static const String? iosGoogleClientId = null;
+
   static FirebaseOptions get currentPlatform {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return android;
